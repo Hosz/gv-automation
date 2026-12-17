@@ -1,0 +1,260 @@
+# GV Support Desk (`gv-automation`)
+
+**Desktop L1 / NOC Technical Support Cockpit & Excel Online Automation**  
+*Built with Python 3.12+, PySide6 (Qt 6), SQLite & openpyxl — engineered for Linux / Wayland.*
+
+<p>
+  <a href="#-português-br"><strong>🇧🇷 Português (BR)</strong></a> &nbsp;·&nbsp;
+  <a href="#-english"><strong>🇺🇸 English</strong></a>
+</p>
+
+---
+
+## 🇧🇷 Português (BR)
+
+### Visão Geral
+
+O **GV Support Desk** é uma aplicação desktop nativa e orientada a teclado para operações de **Suporte Técnico N1 / NOC**, projetada para rodar confortavelmente lado a lado com o navegador (Microsoft Teams, Backoffice e Excel Online).
+
+Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cenários recorrentes com respostas padronizadas, aplica **guardrails de QA em tempo real** e oferece ferramentas integradas de triagem, conversão BRT ↔ UTC, sincronização somente-leitura da planilha e geração automática de *Shift Handover* e *Escalation*.
+
+---
+
+### Principais Funcionalidades
+
+- **Quick Case Workspace (Registro Rápido + 21 Cenários Prontos):**
+  - Busca instantânea (`Ctrl+K`, `Enter` aplica o primeiro resultado), filtros por categoria e favoritos (*Starred*).
+  - **Barra Dinâmica de Variáveis:** detecta automaticamente placeholders (`[Player ID]`, `[Round ID]`, `[Game]`, etc.) com indicador visual de preenchimento (`X/Y required` → `Y/Y filled`) e atualização em tempo real do *Issue Summary*, *Reasoning* e *Conclusion*.
+  - **Construtor Dual-Timestamp (Coluna O):** monta automaticamente a linha do tempo em BRT (`Operator (HH:MM) > Team > Resolved / Provider / Internal (HH:MM)`) com botões `Now` e pills de estágio.
+- **Clipboard Excel Online Multi-linha Seguro (HTML Table + TSV):**
+  - Envia `text/html` (`mso-data-placement:same-cell` com `<br>`) + fallback `text/plain` (TSV RFC-4180) diretamente via `QClipboard` nativo no Wayland.
+  - Copia exatamente os blocos **`A–P`** (16 colunas obrigatórias), **`A–Z`** (com opcionais técnicos `Q–Z`) e **`AS–AZ`** (8 colunas de *Open-Case Follow-up*), **nunca atravessando a zona protegida de fórmulas/revisão (`AA–AR`)**.
+- **Guardrails de QA em Tempo Real:**
+  - Detecta placeholders não preenchidos, campos obrigatórios vazios, caso envolvendo saldo/dinheiro sem escalação, incidente geral (`>= 3` operadores) sem escalação, regra de **5.000 EUR/USD em 30 dias** (Evolution), `Closed` com texto mencionando `waiting/pending`, vazamento de logs internos do provedor, promessas não confirmadas, insinuação de fraude e **tickets duplicados em aberto** na planilha sincronizada.
+- **Live Sheet View — Sincronização Somente-Leitura (`./sheet_sync/`):**
+  - Monitora automaticamente arquivos `.xlsx` ou `.csv` em `./sheet_sync/` usando `QFileSystemWatcher` (leitura em memória, sem travar nem alterar o arquivo original).
+  - Suporta também **Sync Clipboard** para colar linhas copiadas diretamente do Excel Online (`Ctrl+C`) e carregar qualquer linha aberta para o *Quick Case* em 1 clique.
+- **Triage & Runbook Assistant:**
+  - Árvore interativa de diagnóstico por sintomas de log (*Game Launch*, *Game Round*, *Round Check*) com botão direto para aplicar o cenário sugerido.
+  - **Conversor BRT ↔ UTC**, construtor de **First Reply (Step 0)**, cartão de **Política de Compartilhamento**, validador rápido da **regra 5k** e **Glossário pesquisável**.
+- **Shift Queue & Handover Composer:**
+  - Fila local em SQLite com filtros do turno, seleção múltipla e **cópia em lote (Batch)** para `A–P` e `AS–AZ`, exportação CSV e gerador automático de **Shift Handover (Template 4)** e **Escalation (Template 3)**.
+- **Design Tátil & Feedback de Sistema (`GV Ops Dark` + `Light`):**
+  - Tema escuro de baixa fadiga visual + alternância instantânea para tema claro.
+  - Microinterações táteis nativas: pulso no clique, depressão física de botões, confirmação inline nos próprios botões (`Copied Excel A-P`, `Saved #ID`), destaque nos campos atualizados, toasts animados com barra de progresso e pausa no hover, relógios `BRT`/`UTC` clicáveis para copiar e transições suaves.
+- **Camada de IA Desacoplada (Pronta para v2):**
+  - Adaptadores prontos em `app/services/ai/` para integração futura via **CLI subprocess** (`gemini`, `claude`, `ollama`, etc.) ou **API HTTP**.
+
+---
+
+### Atalhos de Teclado
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl+K` | Focar busca instantânea de cenários no **Quick Case** (`Enter` aplica o 1º item) |
+| `Ctrl+Enter` | Copiar linha formatada para o Excel Online (`A–P` ou `A–Z`) |
+| `Ctrl+Shift+Enter` | Copiar bloco *Open-Case Follow-up* (`AS–AZ`) |
+| `Ctrl+S` | Salvar / atualizar caso na **Shift Queue** |
+| `Ctrl+1` .. `Ctrl+4` | Alternar entre *Quick Case*, *Triage & Guides*, *Shift Queue* e *Scenarios & Settings* |
+
+---
+
+### Estrutura do Projeto
+
+```text
+gv-automation/
+├── app/
+│   ├── main.py                      # Entrypoint PySide6 + filtro tátil global
+│   ├── config.py                    # Caminhos, constantes de domínio e colunas Excel
+│   ├── db/
+│   │   ├── database.py              # Camada SQLite (casos, cenários, lookups, settings)
+│   │   ├── models.py                # Dataclasses de domínio
+│   │   └── seed.py                  # 21 cenários iniciais, diagnósticos e glossário
+│   ├── services/
+│   │   ├── clipboard_excel.py       # Exportação HTML Table + TSV (A–P, A–Z, AS–AZ)
+│   │   ├── guardrails.py            # Motor de validação QA em tempo real
+│   │   ├── handover.py              # Geradores de Shift Handover, Escalation e CSV
+│   │   ├── sheet_sync.py            # Leitor read-only (.xlsx/.csv/clipboard) + Watch Folder
+│   │   ├── template_engine.py       # Placeholders, Coluna O, Step 0 e BRT ↔ UTC
+│   │   └── ai/                      # Interface abstrata + stubs CLI/API (v2)
+│   └── ui/
+│       ├── assets/                  # SVGs de controles (checkboxes e chevrons Dark/Light)
+│       ├── icons.py                 # Fábrica de ícones SVG monocromáticos HiDPI
+│       ├── motion.py                # Motor de microinterações, pulsos e transições Qt
+│       ├── theme.py                 # Tokens e QSS 'GV Ops Dark' + variante Light
+│       ├── main_window.py           # Shell lateral fixo, relógios ao vivo e atalhos
+│       ├── views/                   # 4 telas principais do workspace
+│       └── widgets/                 # Toast animado, GuardrailBanner, VariableBar, Dialogs
+├── sheet_sync/                      # Pasta monitorada (arquivos .xlsx/.csv ignorados no Git)
+├── tests/                           # Testes unitários, sheet sync e smoke tests de UI
+├── .stitch/                         # Design System (DESIGN.md) e telas de referência
+├── PROJECT_SPEC.md                  # Especificação técnica e operacional detalhada
+└── pyproject.toml                   # Metadados e dependências (uv / hatchling)
+```
+
+---
+
+### Instalação e Execução
+
+**Pré-requisitos:** Python **3.12+** e [`uv`](https://docs.astral.sh/uv/) instalados.
+
+```bash
+# 1. Clonar o repositório
+git clone git@github.com:Hosz/gv-automation.git
+cd gv-automation
+
+# 2. Instalar dependências
+uv sync --extra dev
+
+# 3. Abrir o aplicativo desktop
+uv run gv-support
+```
+
+#### Executar os Testes
+
+```bash
+QT_QPA_PLATFORM=offscreen uv run pytest -v
+```
+
+---
+
+### Privacidade e Dados Locais
+
+Para evitar vazamento acidental de planilhas reais, documentos internos ou bancos locais, o `.gitignore` bloqueia automaticamente:
+
+- `private/` — pasta local dedicada para documentos pessoais, PDFs de runbooks e planilhas de referência;
+- `data/` e `*.db` / `*.sqlite*` — banco SQLite local (`data/gv_support.db`);
+- `sheet_sync/*` (exceto `sheet_sync/README.txt`) — arquivos `.xlsx`/`.csv` soltos na pasta monitorada;
+- Qualquer arquivo `*.pdf`, `*.csv`, `*.xlsx`, `*.xls`, backups exportados e `.env*`.
+
+---
+
+### Licença
+
+Distribuído sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
+
+---
+---
+
+## 🇺🇸 English
+
+### Overview
+
+**GV Support Desk** is a native, keyboard-first desktop cockpit for **L1 Technical Support & NOC** operations, designed to run comfortably side-by-side with a browser (Microsoft Teams, Backoffice, and Excel Online).
+
+It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centralizes recurring incident scenarios with standardized client replies, enforces **real-time QA guardrails**, and integrates log troubleshooting runbooks, BRT ↔ UTC time conversion, read-only spreadsheet sync, and one-click *Shift Handover* / *Escalation* generation.
+
+---
+
+### Key Features
+
+- **Quick Case Workspace (Fast Logging + 21 Pre-loaded Scenarios):**
+  - Instant search (`Ctrl+K`, press `Enter` to apply the top match), category chips, and Starred favorites.
+  - **Dynamic Variable Bar:** automatically extracts `[Placeholder]` tokens (`[Player ID]`, `[Round ID]`, `[Game]`, etc.) with live completion pills (`X/Y required` → `Y/Y filled`) and instant live rendering across *Issue Summary*, *Reasoning*, and *Conclusion*.
+  - **Column O Dual-Timestamp Builder:** generates standardized BRT timelines (`Operator (HH:MM) > Team > Resolved / Provider / Internal (HH:MM)`) with one-click `Now` stamps and stage pills.
+- **Multi-line Safe Excel Online Clipboard (HTML Table + TSV):**
+  - Writes both `text/html` (`mso-data-placement:same-cell` using `<br>`) and `text/plain` (RFC-4180 TSV) natively via Qt `QClipboard` on Wayland.
+  - Copies exact **`A–P`** (16 mandatory columns), **`A–Z`** (with optional `Q–Z` technical block), and **`AS–AZ`** (8 *Open-Case Follow-up* columns) while **never touching the protected formula/reviewer zone (`AA–AR`)**.
+- **Real-Time QA Guardrails:**
+  - Flags unfilled placeholders, missing mandatory fields, un-escalated money/balance cases, un-escalated general incidents (`>= 3` operators), **Evolution 5,000 EUR/USD 30-day threshold** checks, `Closed` cases with `waiting/pending` notes, internal provider log leaks, unconfirmed promises, fraud wording, and **duplicate open tickets** found in the synced spreadsheet.
+- **Live Sheet View — Read-Only Sync (`./sheet_sync/`):**
+  - Watches `./sheet_sync/` automatically for `.xlsx` or `.csv` exports via `QFileSystemWatcher` (pure in-memory read-only parsing — zero file locks or modifications).
+  - Includes **Sync Clipboard** to parse rows copied directly (`Ctrl+C`) from Excel Online and load any open row into *Quick Case* with one click.
+- **Triage & Runbook Assistant:**
+  - Interactive log-symptom diagnostic tree (*Game Launch*, *Game Round*, *Round Check*) that applies the suggested scenario directly to *Quick Case*.
+  - **BRT ↔ UTC Converter**, **Quick First Reply (Step 0)** builder, **Share Policy** reference card, **Evolution 5k** calculator, and searchable **Company Glossary**.
+- **Shift Queue & Handover Composer:**
+  - Local SQLite shift queue with filters, multi-select **batch Excel copy** (`A–P` and `AS–AZ`), CSV backup export, and auto-populated **Shift Handover (Template 4)** & **Escalation (Template 3)** composer.
+- **Tactile Interaction Design & System Feedback (`GV Ops Dark` + `Light`):**
+  - Low-fatigue dark cockpit theme with instant Light mode toggle.
+  - Native tactile microinteractions: click-point pulses, mechanical keycap press depth, inline button confirmations (`Copied Excel A-P`, `Saved #ID`), subtle field-update highlights, hover-pausable animated toasts with countdown bars, click-to-copy live `BRT`/`UTC` clocks, and smooth collapsible/view transitions.
+- **Decoupled AI Layer (v2 Ready):**
+  - Pre-wired adapter interfaces in `app/services/ai/` for future **CLI subprocess** (`gemini`, `claude`, `ollama`) or **HTTP API** providers.
+
+---
+
+### Keyboard Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+K` | Focus instant scenario search in **Quick Case** (`Enter` applies the first match) |
+| `Ctrl+Enter` | Copy formatted Excel Online row (`A–P` or `A–Z`) |
+| `Ctrl+Shift+Enter` | Copy *Open-Case Follow-up* block (`AS–AZ`) |
+| `Ctrl+S` | Save / update case in **Shift Queue** |
+| `Ctrl+1` .. `Ctrl+4` | Switch between *Quick Case*, *Triage & Guides*, *Shift Queue*, and *Scenarios & Settings* |
+
+---
+
+### Project Structure
+
+```text
+gv-automation/
+├── app/
+│   ├── main.py                      # PySide6 entrypoint + global tactile event filter
+│   ├── config.py                    # Paths, domain constants, and Excel column specs
+│   ├── db/
+│   │   ├── database.py              # SQLite persistence (cases, scenarios, lookups, settings)
+│   │   ├── models.py                # Domain dataclasses
+│   │   └── seed.py                  # 21 starter scenarios, diagnostics, and glossary
+│   ├── services/
+│   │   ├── clipboard_excel.py       # HTML Table + TSV builder (A–P, A–Z, AS–AZ)
+│   │   ├── guardrails.py            # Real-time QA guardrail evaluator
+│   │   ├── handover.py              # Shift Handover, Escalation, and CSV generators
+│   │   ├── sheet_sync.py            # Read-only .xlsx/.csv/clipboard sync + Watch Folder
+│   │   ├── template_engine.py       # Placeholders, Column O, Step 0, and BRT ↔ UTC
+│   │   └── ai/                      # Abstract AI provider interface + CLI/API stubs (v2)
+│   └── ui/
+│       ├── assets/                  # Custom SVG control assets (Dark/Light checkboxes & chevrons)
+│       ├── icons.py                 # HiDPI monochrome stroke SVG icon factory
+│       ├── motion.py                # Tactile microinteractions, pulses, and Qt animations
+│       ├── theme.py                 # 'GV Ops Dark' & Light tokens + QSS stylesheet builder
+│       ├── main_window.py           # Fixed left navigation shell, live clocks, shortcuts
+│       ├── views/                   # 4 primary workspace views
+│       └── widgets/                 # Animated toast, GuardrailBanner, VariableBar, Dialogs
+├── sheet_sync/                      # Read-only watch folder (.xlsx/.csv gitignored)
+├── tests/                           # Unit, sheet sync, and headless UI smoke tests
+├── .stitch/                         # Design System (DESIGN.md) and reference screens
+├── PROJECT_SPEC.md                  # Full operational & technical specification
+└── pyproject.toml                   # Project metadata & dependencies (uv / hatchling)
+```
+
+---
+
+### Setup & Usage
+
+**Prerequisites:** Python **3.12+** and [`uv`](https://docs.astral.sh/uv/).
+
+```bash
+# 1. Clone the repository
+git clone git@github.com:Hosz/gv-automation.git
+cd gv-automation
+
+# 2. Install dependencies
+uv sync --extra dev
+
+# 3. Launch the desktop application
+uv run gv-support
+```
+
+#### Run Tests
+
+```bash
+QT_QPA_PLATFORM=offscreen uv run pytest -v
+```
+
+---
+
+### Privacy & Local Data Protection
+
+To prevent accidental leaks of real spreadsheets, internal runbook PDFs, or local databases, `.gitignore` strictly excludes:
+
+- `private/` — dedicated local folder for personal documents, internal PDFs, and reference exports;
+- `data/` and `*.db` / `*.sqlite*` — local SQLite database (`data/gv_support.db`);
+- `sheet_sync/*` (except `sheet_sync/README.txt`) — spreadsheets dropped into the watch folder;
+- All `*.pdf`, `*.csv`, `*.xlsx`, `*.xls`, exported backup files, and `.env*`.
+
+---
+
+### License
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for full details.
