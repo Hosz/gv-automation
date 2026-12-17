@@ -1,0 +1,47 @@
+{
+  "projectId": "1354456726061630693",
+  "title": "GV Support Desk \u2014 NOC & L1 Automation",
+  "screens": [
+    {
+      "screenId": "20113729ae6d42adb54bf33d7f4f64f6",
+      "slug": "quick-case",
+      "title": "GV Support Desk \u2014 Quick Case Workspace",
+      "deviceType": "DESKTOP",
+      "screenshotPath": ".stitch/designs/quick-case.png",
+      "htmlPath": ".stitch/designs/quick-case.html"
+    },
+    {
+      "screenId": "b5a4dec6fa8a4d228770bdf497f391ee",
+      "slug": "triage-guides",
+      "title": "GV Support Desk \u2014 Triage & Runbook Assistant",
+      "deviceType": "DESKTOP",
+      "screenshotPath": ".stitch/designs/triage-guides.png",
+      "htmlPath": ".stitch/designs/triage-guides.html"
+    },
+    {
+      "screenId": "80a928f0707e4d87aa16a9d3d99ffd45",
+      "slug": "shift-queue",
+      "title": "GV Support Desk \u2014 Shift Queue & Handover",
+      "deviceType": "DESKTOP",
+      "screenshotPath": ".stitch/designs/shift-queue.png",
+      "htmlPath": ".stitch/designs/shift-queue.html"
+    },
+    {
+      "screenId": "4b071bc1d10240b4b64b55f36b035cd5",
+      "slug": "scenarios-settings",
+      "title": "GV Support Desk \u2014 Scenarios & Settings",
+      "deviceType": "DESKTOP",
+      "screenshotPath": ".stitch/designs/scenarios-settings.png",
+      "htmlPath": ".stitch/designs/scenarios-settings.html"
+    }
+  ],
+  "designSystem": {
+    "assetId": "2292c123a5c14ea283464361ff08afae",
+    "displayName": "GV Ops Dark",
+    "primaryColor": "#10b981",
+    "secondaryColor": "#1e222b",
+    "backgroundColor": "#0f1115",
+    "fontFamily": "GEIST",
+    "monoFontFamily": "JETBRAINS_MONO"
+  }
+}

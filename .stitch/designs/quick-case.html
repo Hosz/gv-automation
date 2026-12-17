@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GV Support Desk — NOC &amp; L1 Support</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#93000a",
+            "secondary-fixed-dim": "#c3c6d2",
+            "on-tertiary-container": "#711419",
+            "sky-escalation": "#3B82F6",
+            "primary-container": "#10b981",
+            "surface-bright": "#37393e",
+            "surface-tint": "#4edea3",
+            "surface-dim": "#111317",
+            "muted-slate-ink": "#939BAE",
+            "surface-variant": "#333539",
+            "raised-control": "#1E222B",
+            "signal-emerald": "#10B981",
+            "steel-hint-ink": "#646C7E",
+            "obsidian-canvas": "#0F1115",
+            "tertiary": "#ffb3af",
+            "tertiary-fixed-dim": "#ffb3af",
+            "on-error-container": "#ffdad6",
+            "tertiary-container": "#fc7c78",
+            "surface-container-lowest": "#0c0e12",
+            "primary": "#4edea3",
+            "on-tertiary-fixed": "#410005",
+            "inverse-primary": "#006c49",
+            "on-surface-variant": "#bbcabf",
+            "background": "#111317",
+            "signal-emerald-hover": "#0EA572",
+            "primary-fixed-dim": "#4edea3",
+            "inverse-surface": "#e2e2e8",
+            "amber-caution": "#E5A93C",
+            "on-secondary-fixed-variant": "#434751",
+            "surface-container-low": "#1a1c20",
+            "on-tertiary": "#650911",
+            "secondary-container": "#434751",
+            "surface-container": "#1e2024",
+            "primary-fixed": "#6ffbbe",
+            "on-primary-fixed-variant": "#005236",
+            "on-secondary-container": "#b2b5c1",
+            "slate-panel": "#161920",
+            "secondary": "#c3c6d2",
+            "on-primary": "#003824",
+            "surface-container-high": "#282a2e",
+            "surface-container-highest": "#333539",
+            "off-white-ink": "#EDEFF4",
+            "on-secondary-fixed": "#181c24",
+            "on-secondary": "#2c303a",
+            "on-primary-fixed": "#002113",
+            "crimson-guard": "#E05A5A",
+            "outline": "#86948a",
+            "on-tertiary-fixed-variant": "#842225",
+            "on-primary-container": "#00422b",
+            "on-background": "#e2e2e8",
+            "outline-variant": "#3c4a42",
+            "inverse-on-surface": "#2f3035",
+            "surface": "#111317",
+            "error": "#ffb4ab",
+            "on-error": "#690005",
+            "on-surface": "#e2e2e8",
+            "secondary-fixed": "#dfe2ef",
+            "hairline-border": "#272C37",
+            "tertiary-fixed": "#ffdad7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "12px",
+            "margin": "16px",
+            "space-xs": "4px",
+            "space-xl": "24px",
+            "space-lg": "16px",
+            "space-sm": "8px",
+            "space-md": "12px"
+          },
+          "fontFamily": {
+            "headline-md": ["Geist"],
+            "body-md": ["Geist"],
+            "label-sm": ["Geist"],
+            "mono-data": ["JetBrains Mono"],
+            "headline-lg": ["Geist"],
+            "body-md-medium": ["Geist"]
+          },
+          "fontSize": {
+            "headline-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "500" }],
+            "mono-data": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0F1115;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272C37;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #37393e;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-canvas text-off-white-ink font-body-md text-body-md antialiased selection:bg-signal-emerald/30 selection:text-off-white-ink overflow-hidden">
+<!-- Fixed Left Navigation Sidebar -->
+<aside class="fixed top-0 left-0 h-screen w-60 flex flex-col justify-between p-space-md z-40 bg-slate-panel dark:bg-slate-panel border-r border-hairline-border dark:border-hairline-border">
+<div class="space-y-space-lg">
+<!-- Brand Header -->
+<div class="px-space-sm pt-space-xs pb-space-md border-b border-hairline-border">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-signal-emerald">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md text-off-white-ink dark:text-off-white-ink">GV Support Desk</h1>
+<p class="font-label-sm text-label-sm text-muted-slate-ink">NOC &amp; L1 Support</p>
+</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Main Navigation" class="space-y-1">
+<a class="flex items-center gap-3 py-2 pl-3 text-signal-emerald dark:text-primary border-l-2 border-signal-emerald dark:border-primary font-body-md-medium text-body-md-medium transition-colors duration-150 ease-out hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-r-lg" href="#quick-case">
+<span class="material-symbols-outlined" data-icon="bolt">bolt</span>
+<span>Quick Case</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md transition-colors duration-150 ease-out hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-r-lg" href="#triage-guides">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span>Triage &amp; Guides</span>
+</a>
+<a class="flex items-center justify-between py-2 pl-3 pr-2 text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md transition-colors duration-150 ease-out hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-r-lg" href="#shift-queue">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="inbox">inbox</span>
+<span>Shift Queue</span>
+</span>
+<span class="px-1.5 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-amber-caution">3 open</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md transition-colors duration-150 ease-out hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-r-lg" href="#scenarios-settings">
+<span class="material-symbols-outlined" data-icon="tune">tune</span>
+<span>Scenarios &amp; Settings</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Pinned Utility Block -->
+<div class="pt-space-md border-t border-hairline-border space-y-space-md">
+<!-- Live Dual Timezone Clock -->
+<div class="bg-raised-control border border-hairline-border rounded-lg p-space-sm space-y-1">
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 text-muted-slate-ink font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+<span>BRT</span>
+</span>
+<span class="font-mono-data text-mono-data text-off-white-ink" id="clock-brt">21:35</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-steel-hint-ink font-label-sm text-label-sm pl-5">UTC</span>
+<span class="font-mono-data text-mono-data text-muted-slate-ink" id="clock-utc">00:35</span>
+</div>
+</div>
+<!-- Segmented Shift Switcher -->
+<div class="space-y-1">
+<div class="flex items-center justify-between text-muted-slate-ink font-label-sm text-label-sm px-0.5">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="swap_horiz">swap_horiz</span>
+<span>SHIFT</span>
+</span>
+</div>
+<div class="grid grid-cols-2 bg-obsidian-canvas border border-hairline-border rounded-lg p-0.5">
+<button class="shift-btn py-1 px-1.5 rounded bg-raised-control text-off-white-ink font-mono-data text-mono-data border border-hairline-border transition-colors" onclick="toggleShift(this)" type="button">19:00-03:00</button>
+<button class="shift-btn py-1 px-1.5 rounded text-muted-slate-ink hover:text-off-white-ink font-mono-data text-mono-data transition-colors" onclick="toggleShift(this)" type="button">Other</button>
+</div>
+</div>
+<!-- Theme Toggle -->
+<button class="w-full flex items-center justify-between px-space-sm py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink transition-colors" id="theme-toggle" onclick="toggleTheme()" type="button">
+<span class="flex items-center gap-2 font-body-md text-body-md">
+<span class="material-symbols-outlined text-[16px]" data-icon="dark_mode">dark_mode</span>
+<span>Dark Mode</span>
+</span>
+<span class="w-7 h-4 rounded-full bg-signal-emerald/20 border border-signal-emerald/40 flex items-center justify-end p-0.5">
+<span class="w-2.5 h-2.5 rounded-full bg-signal-emerald"></span>
+</span>
+</button>
+</div>
+</aside>
+<!-- Main Asymmetric Two-Pane Workspace -->
+<main class="ml-60 flex h-screen overflow-hidden bg-obsidian-canvas">
+<!-- Left Pane (~32% width): Scenario Picker Panel -->
+<section class="w-[32%] min-w-[320px] max-w-[440px] flex flex-col h-screen bg-slate-panel border-r border-hairline-border">
+<!-- Header -->
+<div class="p-space-md border-b border-hairline-border flex items-center justify-between">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Scenarios</h2>
+<button class="px-2.5 py-1 rounded-lg bg-raised-control hover:bg-surface-bright border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium transition-colors" type="button">
+          + Blank Case
+        </button>
+</div>
+<!-- Search & Filter Chips -->
+<div class="p-space-md space-y-space-sm border-b border-hairline-border">
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-2.5 text-steel-hint-ink text-[16px]" data-icon="search">search</span>
+<input class="w-full pl-8 pr-14 py-1.5 rounded-lg bg-obsidian-canvas border border-hairline-border text-off-white-ink placeholder-steel-hint-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="scenario-search" placeholder="Search scenarios..." type="text"/>
+<kbd class="absolute right-2 px-1.5 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-steel-hint-ink">Ctrl+K</kbd>
+</div>
+<div class="flex flex-wrap gap-1.5" id="filter-chips">
+<button class="filter-chip px-2 py-0.5 rounded bg-signal-emerald/15 border border-signal-emerald/40 text-signal-emerald font-label-sm text-label-sm" data-filter="All" type="button">All</button>
+<button class="filter-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" data-filter="Starred" type="button">Starred</button>
+<button class="filter-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" data-filter="Round" type="button">Round</button>
+<button class="filter-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" data-filter="Launch" type="button">Launch</button>
+<button class="filter-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" data-filter="Fraud" type="button">Fraud</button>
+<button class="filter-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" data-filter="Escalation" type="button">Escalation</button>
+</div>
+</div>
+<!-- Scrollable Scenario List -->
+<div class="flex-1 overflow-y-auto divide-y divide-hairline-border" id="scenario-list">
+<!-- Active Row -->
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md bg-raised-control border-l-2 border-signal-emerald cursor-pointer" data-category="Round" data-starred="true">
+<div class="space-y-1">
+<p class="font-body-md-medium text-body-md-medium text-off-white-ink">Open / Unclosed Round (Timeout + Insufficient Funds)</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-signal-emerald">Round</span>
+</div>
+<button class="text-amber-caution hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Round" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Round Details &amp; Hand History Delivery</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-muted-slate-ink">Round</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Fraud" data-starred="true">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Evolution Legitimacy — Below 5,000 Threshold</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-amber-caution">Fraud</span>
+</div>
+<button class="text-amber-caution hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Fraud" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Evolution Legitimacy — Above 5,000 Escalation</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-amber-caution">Fraud</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Launch" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Game Launch — Session Init / Auth Snag</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-sky-escalation">Launch</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Launch" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Game Launch — Game Unavailable</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-sky-escalation">Launch</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Fraud" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Opposite Betting — Excluded Games (Evolution)</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-amber-caution">Fraud</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="Round" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">Zero-Bet Rounds (Free Spins Mechanic)</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-muted-slate-ink">Round</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-2 p-space-md hover:bg-raised-control/60 cursor-pointer transition-colors" data-category="General" data-starred="false">
+<div class="space-y-1">
+<p class="font-body-md text-body-md text-off-white-ink">First Reply — Request Missing Info (Step 0)</p>
+<span class="inline-block px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-muted-slate-ink">General</span>
+</div>
+<button class="text-steel-hint-ink hover:text-amber-caution p-0.5" onclick="toggleStar(event, this)" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Right Pane (~68% width): Active Case Form & Reply Composer -->
+<section class="flex-1 flex flex-col h-screen overflow-hidden bg-obsidian-canvas">
+<!-- Top Case Header Bar -->
+<header class="px-space-lg py-space-md bg-slate-panel border-b border-hairline-border flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<h2 class="font-headline-lg text-headline-lg text-off-white-ink truncate" id="active-scenario-title">Open / Unclosed Round (Timeout + Insufficient Funds)</h2>
+<div class="inline-flex bg-obsidian-canvas border border-hairline-border rounded-lg p-0.5 shrink-0">
+<button class="px-2.5 py-0.5 rounded bg-signal-emerald/15 text-signal-emerald font-label-sm text-label-sm border border-signal-emerald/30" type="button">Live</button>
+<button class="px-2.5 py-0.5 rounded text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" type="button">Practice</button>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<label class="flex items-center gap-1.5 text-muted-slate-ink font-label-sm text-label-sm">
+<span>Shift Date:</span>
+<input class="w-24 px-2 py-1 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" type="text" value="13/12/2026"/>
+</label>
+<label class="flex items-center gap-1.5 text-muted-slate-ink font-label-sm text-label-sm">
+<span>Case Date:</span>
+<input class="w-24 px-2 py-1 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" type="text" value="13/12/2026"/>
+</label>
+</div>
+</header>
+<!-- Inline Runbook Reminder Strip -->
+<div class="px-space-lg py-1.5 bg-raised-control border-b border-hairline-border flex items-center gap-2 text-muted-slate-ink font-body-md text-body-md">
+<span class="material-symbols-outlined text-sky-escalation text-[16px]" data-icon="info">info</span>
+<span><strong class="text-off-white-ink font-medium">Runbook Reminder:</strong> Only share Operator Request, Operator Response, and Hand History. Never share Provider logs or Full Log.</span>
+</div>
+<!-- Scrollable Form Body -->
+<div class="flex-1 overflow-y-auto p-space-lg space-y-space-lg">
+<!-- Compact Mandatory Fields Grid (Excel Columns A-P) -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between border-b border-hairline-border pb-space-sm">
+<h3 class="font-label-sm text-label-sm uppercase text-muted-slate-ink">Mandatory Fields (Excel Columns A–P)</h3>
+<span class="font-mono-data text-mono-data text-signal-emerald">A–P Ready</span>
+</div>
+<div class="grid grid-cols-3 gap-space-md">
+<!-- Row 1 -->
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Ticket ID</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" type="text" value="Teams - Nova Code"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Operator / Customer</label>
+<div class="relative">
+<input class="w-full px-2.5 py-1.5 pr-8 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" type="text" value="TechBridge"/>
+<span class="material-symbols-outlined absolute right-2 top-2 text-steel-hint-ink text-[16px]" data-icon="unfold_more">unfold_more</span>
+</div>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Case State</label>
+<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-caution/15 border border-amber-caution/40 text-amber-caution font-label-sm text-label-sm">Pending</span>
+<span class="material-symbols-outlined text-steel-hint-ink text-[16px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Actions Taken</label>
+<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink font-body-md text-body-md">
+<span>Waiting on provider</span>
+<span class="material-symbols-outlined text-steel-hint-ink text-[16px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Escalated To</label>
+<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-escalation/15 border border-sky-escalation/40 text-sky-escalation font-label-sm text-label-sm">Provider</span>
+<span class="material-symbols-outlined text-steel-hint-ink text-[16px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Recorded in Ticket / Handover</label>
+<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border">
+<span class="font-body-md-medium text-body-md-medium text-signal-emerald">Yes</span>
+<span class="w-7 h-4 rounded-full bg-signal-emerald/25 border border-signal-emerald/50 flex items-center justify-end p-0.5">
+<span class="w-2.5 h-2.5 rounded-full bg-signal-emerald"></span>
+</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Column O Dual-Timestamp Builder -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<h3 class="font-label-sm text-label-sm uppercase text-muted-slate-ink">Current Ticket Situation (Column O)</h3>
+</div>
+<div class="flex flex-wrap items-end gap-space-md">
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Operator Msg (BRT)</label>
+<input class="w-20 px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" id="op-time" type="text" value="21:18"/>
+</div>
+<div class="space-y-1 flex-1 min-w-[260px]">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Stage</label>
+<div class="flex flex-wrap gap-1.5" id="stage-pills">
+<button class="stage-pill px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md" onclick="selectStage(this)" type="button">Resolved</button>
+<button class="stage-pill px-2.5 py-1.5 rounded-lg bg-signal-emerald/15 border border-signal-emerald text-signal-emerald font-body-md-medium text-body-md-medium" onclick="selectStage(this)" type="button">Provider</button>
+<button class="stage-pill px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md" onclick="selectStage(this)" type="button">Internal</button>
+<button class="stage-pill px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md" onclick="selectStage(this)" type="button">Waiting Op</button>
+<button class="stage-pill px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md" onclick="selectStage(this)" type="button">Pending</button>
+</div>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Action Time (BRT)</label>
+<div class="flex items-center gap-1.5">
+<input class="w-20 px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" id="action-time" type="text" value="21:26"/>
+<button class="px-2.5 py-1.5 rounded-lg bg-raised-control hover:bg-surface-bright border border-hairline-border text-off-white-ink font-label-sm text-label-sm" onclick="setNowTime()" type="button">Now</button>
+</div>
+</div>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Editable Preview</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-obsidian-canvas border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" id="situation-preview" type="text" value="Operator (21:18) &gt; Team &gt; Provider (21:26)"/>
+</div>
+</div>
+<!-- Dynamic Template Variables Bar -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg">
+<div class="grid grid-cols-3 gap-space-md">
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Player ID</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" type="text" value="1462237"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Round ID</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink focus:outline-none focus:border-signal-emerald" type="text" value="R1894dc72d2f"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Game</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink focus:outline-none focus:border-signal-emerald" type="text" value="Lightning Roulette"/>
+</div>
+</div>
+</div>
+<!-- Text Fields Section -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-md">
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Issue Summary</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink focus:outline-none focus:border-signal-emerald" type="text" value="Round Check - Open/Unclosed Round"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Reasoning</label>
+<textarea class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink focus:outline-none focus:border-signal-emerald" rows="2">Logs show first wager timed out and retry failed due to insufficient funds.</textarea>
+</div>
+<div class="space-y-1">
+<div class="flex items-center justify-between">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Conclusion (Reply for Teams &amp; Column L)</label>
+<button class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-raised-control hover:bg-surface-bright border border-hairline-border text-off-white-ink font-label-sm text-label-sm transition-colors" onclick="copyText('conclusion-text', 'Reply copied')" type="button">
+<span class="material-symbols-outlined text-[14px]" data-icon="content_copy">content_copy</span>
+<span>Copy Text</span>
+</button>
+</div>
+<textarea class="w-full px-3 py-2 rounded-lg bg-obsidian-canvas border border-hairline-border font-body-md text-body-md text-off-white-ink focus:outline-none focus:border-signal-emerald" id="conclusion-text" rows="5">Hello, Team,
+
+Thank you for reaching out. We checked the logs for the round that remains open (Round ID: R1894dc72d2f, Player ID: 1462237) on Lightning Roulette. The initial wager timed out and the subsequent retry failed due to insufficient funds. We have escalated this to the provider for final settlement and will update you as soon as we receive confirmation.</textarea>
+</div>
+</div>
+<!-- Collapsible Accordion Row (Collapsed) -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl overflow-hidden">
+<button class="w-full px-space-lg py-space-md flex items-center justify-between text-left hover:bg-raised-control/50 transition-colors" onclick="toggleAccordion()" type="button">
+<span class="font-body-md-medium text-body-md-medium text-muted-slate-ink">Optional Technical Details (Excel Columns Q-Z) — Provider, UTC, Money/Amount</span>
+<span class="material-symbols-outlined text-muted-slate-ink transition-transform" data-icon="expand_more" id="accordion-icon">expand_more</span>
+</button>
+<div class="hidden px-space-lg pb-space-lg pt-space-sm border-t border-hairline-border grid grid-cols-3 gap-space-md" id="accordion-body">
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Provider</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink" type="text" value="Evolution"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">UTC Timestamp</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink" type="text" value="00:18:42"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Money / Amount</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink" type="text" value="BRL 120.00"/>
+</div>
+</div>
+</div>
+<!-- Conditional Expanded Panel (Open-Case Follow-up — Excel Columns AS-AZ) -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between border-b border-hairline-border pb-space-sm">
+<h3 class="font-label-sm text-label-sm uppercase text-amber-caution">Open-Case Follow-up — Excel Columns AS–AZ</h3>
+<span class="font-label-sm text-label-sm text-muted-slate-ink">Auto-shown (Case State: Pending)</span>
+</div>
+<div class="grid grid-cols-4 gap-space-md">
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Priority</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink" type="text" value="Normal"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Escalate Now?</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink" type="text" value="No"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Why Unresolved</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink" type="text" value="Waiting on provider"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Owner of Next Step</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink" type="text" value="Next shift"/>
+</div>
+<div class="space-y-1">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Follow up with customer?</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink" type="text" value="No"/>
+</div>
+<div class="space-y-1 col-span-3">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Last Updated</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink" type="text" value="BR 21:26 - 13/12/2026"/>
+</div>
+</div>
+<div class="space-y-1.5">
+<label class="block font-label-sm text-label-sm uppercase text-muted-slate-ink">Next Action</label>
+<input class="w-full px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-off-white-ink focus:outline-none focus:border-signal-emerald" id="next-action-input" type="text" value="Follow up with provider after 24h"/>
+<div class="flex flex-wrap gap-1.5 pt-1">
+<button class="px-2 py-0.5 rounded bg-raised-control hover:bg-surface-bright border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" onclick="setNextAction('Follow up with provider after 24h')" type="button">Follow up with provider after 24h</button>
+<button class="px-2 py-0.5 rounded bg-raised-control hover:bg-surface-bright border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm" onclick="setNextAction('Wait for operator reply')" type="button">Wait for operator reply</button>
+</div>
+</div>
+</div>
+</div>
+<!-- QA Guardrail Strip -->
+<div class="px-space-lg py-2 bg-slate-panel border-t border-hairline-border border-l-[3px] border-l-signal-emerald flex items-center gap-2">
+<span class="material-symbols-outlined text-signal-emerald text-[16px]" data-icon="verified">verified</span>
+<span class="font-body-md text-body-md text-off-white-ink">QA Check: All mandatory columns complete. Verify screenshots exclude provider logs before sending.</span>
+</div>
+<!-- Sticky Bottom Action Footer -->
+<footer class="px-space-lg py-space-md bg-slate-panel border-t border-hairline-border flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<button class="px-3 py-1.5 rounded-lg bg-raised-control hover:bg-surface-bright border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium transition-colors" onclick="copyText('conclusion-text', 'Teams reply copied')" type="button">
+            Copy Reply (Teams)
+          </button>
+<button class="px-3.5 py-1.5 rounded-lg bg-signal-emerald hover:bg-signal-emerald-hover text-on-primary font-body-md-medium text-body-md-medium inline-flex items-center gap-2 transition-colors" onclick="showToast('Excel Row (A-P) copied to clipboard')" type="button">
+<span>Copy Excel Row (A-P)</span>
+<kbd class="px-1.5 py-0.5 rounded bg-on-primary/15 font-mono-data text-mono-data text-on-primary">Ctrl+Enter</kbd>
+</button>
+<button class="px-3 py-1.5 rounded-lg bg-raised-control hover:bg-surface-bright border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium transition-colors" onclick="showToast('Follow-up (AS-AZ) copied')" type="button">
+            Copy Follow-up (AS-AZ)
+          </button>
+<button class="px-3 py-1.5 rounded-lg bg-raised-control hover:bg-surface-bright border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium transition-colors" onclick="showToast('Saved to Shift Queue')" type="button">
+            Save to Shift
+          </button>
+</div>
+<button class="px-3 py-1.5 rounded-lg text-muted-slate-ink hover:text-off-white-ink hover:bg-raised-control font-body-md text-body-md transition-colors" onclick="showToast('Escalation Template loaded')" type="button">
+          Escalation Template
+        </button>
+</footer>
+</section>
+</main>
+<!-- Subtle Toast Notification -->
+<div class="fixed bottom-16 right-6 px-3 py-2 rounded-lg bg-raised-control border border-signal-emerald text-off-white-ink font-body-md text-body-md hidden items-center gap-2 z-50" id="toast">
+<span class="material-symbols-outlined text-signal-emerald text-[16px]" data-icon="check_circle">check_circle</span>
+<span id="toast-msg">Copied</span>
+</div>
+<script>
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2200);
+    }
+
+    function copyText(elementId, msg) {
+      const el = document.getElementById(elementId);
+      if (el) {
+        navigator.clipboard.writeText(el.value || el.textContent);
+        showToast(msg);
+      }
+    }
+
+    function toggleShift(btn) {
+      document.querySelectorAll('.shift-btn').forEach(b => {
+        b.className = 'shift-btn py-1 px-1.5 rounded text-muted-slate-ink hover:text-off-white-ink font-mono-data text-mono-data transition-colors';
+      });
+      btn.className = 'shift-btn py-1 px-1.5 rounded bg-raised-control text-off-white-ink font-mono-data text-mono-data border border-hairline-border transition-colors';
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function toggleStar(e, btn) {
+      e.stopPropagation();
+      const icon = btn.querySelector('.material-symbols-outlined');
+      const isFilled = icon.style.fontVariationSettings.includes('1');
+      if (isFilled) {
+        icon.style.fontVariationSettings = "'FILL' 0";
+        btn.classList.remove('text-amber-caution');
+        btn.classList.add('text-steel-hint-ink');
+      } else {
+        icon.style.fontVariationSettings = "'FILL' 1";
+        btn.classList.add('text-amber-caution');
+        btn.classList.remove('text-steel-hint-ink');
+      }
+    }
+
+    function selectStage(btn) {
+      document.querySelectorAll('.stage-pill').forEach(p => {
+        p.className = 'stage-pill px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md';
+      });
+      btn.className = 'stage-pill px-2.5 py-1.5 rounded-lg bg-signal-emerald/15 border border-signal-emerald text-signal-emerald font-body-md-medium text-body-md-medium';
+      const opTime = document.getElementById('op-time').value;
+      const actTime = document.getElementById('action-time').value;
+      document.getElementById('situation-preview').value = `Operator (${opTime}) > Team > ${btn.textContent} (${actTime})`;
+    }
+
+    function setNowTime() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('action-time').value = `${hh}:${mm}`;
+    }
+
+    function toggleAccordion() {
+      const body = document.getElementById('accordion-body');
+      const icon = document.getElementById('accordion-icon');
+      body.classList.toggle('hidden');
+      icon.style.transform = body.classList.contains('hidden') ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
+    function setNextAction(val) {
+      document.getElementById('next-action-input').value = val;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('scenario-search').focus();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        showToast('Excel Row (A-P) copied to clipboard');
+      }
+    });
+  </script>
+</body></html>

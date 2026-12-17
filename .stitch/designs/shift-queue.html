@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GV Support Desk — Shift Queue &amp; Handover</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#fc7c78",
+            "inverse-surface": "#e2e2e8",
+            "on-secondary-fixed": "#181c24",
+            "surface-tint": "#4edea3",
+            "primary-fixed-dim": "#4edea3",
+            "primary": "#4edea3",
+            "on-secondary-container": "#b2b5c1",
+            "on-tertiary": "#650911",
+            "signal-emerald": "#10B981",
+            "slate-panel": "#161920",
+            "surface-container-lowest": "#0c0e12",
+            "obsidian-canvas": "#0F1115",
+            "on-tertiary-fixed": "#410005",
+            "surface-variant": "#333539",
+            "on-primary": "#003824",
+            "surface-container-low": "#1a1c20",
+            "surface-bright": "#37393e",
+            "primary-container": "#10b981",
+            "error": "#ffb4ab",
+            "sky-escalation": "#3B82F6",
+            "on-background": "#e2e2e8",
+            "on-primary-fixed": "#002113",
+            "off-white-ink": "#EDEFF4",
+            "secondary-fixed-dim": "#c3c6d2",
+            "tertiary-fixed-dim": "#ffb3af",
+            "amber-caution": "#E5A93C",
+            "primary-fixed": "#6ffbbe",
+            "surface-dim": "#111317",
+            "signal-emerald-hover": "#0EA572",
+            "surface-container-high": "#282a2e",
+            "secondary-fixed": "#dfe2ef",
+            "tertiary-fixed": "#ffdad7",
+            "surface-container-highest": "#333539",
+            "inverse-on-surface": "#2f3035",
+            "on-error-container": "#ffdad6",
+            "on-secondary": "#2c303a",
+            "secondary": "#c3c6d2",
+            "background": "#111317",
+            "crimson-guard": "#E05A5A",
+            "hairline-border": "#272C37",
+            "surface-container": "#1e2024",
+            "on-tertiary-container": "#711419",
+            "surface": "#111317",
+            "on-surface": "#e2e2e8",
+            "outline-variant": "#3c4a42",
+            "on-secondary-fixed-variant": "#434751",
+            "outline": "#86948a",
+            "secondary-container": "#434751",
+            "on-surface-variant": "#bbcabf",
+            "on-tertiary-fixed-variant": "#842225",
+            "error-container": "#93000a",
+            "on-primary-fixed-variant": "#005236",
+            "raised-control": "#1E222B",
+            "on-primary-container": "#00422b",
+            "steel-hint-ink": "#646C7E",
+            "muted-slate-ink": "#939BAE",
+            "tertiary": "#ffb3af",
+            "inverse-primary": "#006c49",
+            "on-error": "#690005"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-lg": "16px",
+            "space-xl": "24px",
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "space-md": "12px",
+            "gutter": "12px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "label-sm": ["Geist"],
+            "mono-data": ["JetBrains Mono"],
+            "body-md": ["Geist"],
+            "headline-md": ["Geist"],
+            "body-md-medium": ["Geist"],
+            "headline-lg": ["Geist"]
+          },
+          "fontSize": {
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "500" }],
+            "mono-data": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0F1115;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272C37;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #37393e;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-canvas text-off-white-ink font-body-md text-body-md antialiased selection:bg-signal-emerald/30 selection:text-off-white-ink">
+<!-- Fixed Left Navigation Sidebar -->
+<aside class="fixed top-0 left-0 h-screen w-60 flex flex-col justify-between p-space-md z-40 bg-slate-panel dark:bg-slate-panel border-r border-hairline-border dark:border-hairline-border">
+<!-- Top Brand & Navigation -->
+<div class="flex flex-col gap-space-lg">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-sm px-2 py-1">
+<div class="w-8 h-8 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-signal-emerald shrink-0">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-md text-headline-md text-off-white-ink dark:text-off-white-ink truncate">GV Support Desk</span>
+<span class="font-label-sm text-label-sm text-muted-slate-ink truncate">NOC &amp; L1 Support</span>
+</div>
+</div>
+<!-- Primary Navigation -->
+<nav aria-label="Primary Navigation" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-3 py-2 pl-3 text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-lg transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="material-symbols-outlined" data-icon="bolt">bolt</span>
+<span>Quick Case</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-lg transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span>Triage &amp; Guides</span>
+</a>
+<a aria-current="page" class="flex items-center justify-between pr-2 py-2 pl-3 text-signal-emerald dark:text-primary border-l-2 border-signal-emerald dark:border-primary font-body-md-medium text-body-md-medium bg-raised-control/50 rounded-r-lg transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="inbox">inbox</span>
+<span>Shift Queue</span>
+</span>
+<span class="px-1.5 py-0.5 rounded bg-signal-emerald/15 text-signal-emerald border border-signal-emerald/30 font-mono-data text-mono-data">3 open</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink rounded-lg transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="material-symbols-outlined" data-icon="tune">tune</span>
+<span>Scenarios &amp; Settings</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Utility Block -->
+<div class="flex flex-col gap-space-sm pt-space-md border-t border-hairline-border">
+<!-- Live Dual Clock -->
+<div class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-raised-control border border-hairline-border">
+<div class="flex items-center gap-2 text-muted-slate-ink">
+<span class="material-symbols-outlined" data-icon="schedule">schedule</span>
+<span class="font-label-sm text-label-sm">Clock</span>
+</div>
+<div class="font-mono-data text-mono-data text-off-white-ink flex items-center gap-1.5">
+<span>BRT 21:35</span>
+<span class="text-steel-hint-ink">/</span>
+<span class="text-muted-slate-ink">UTC 00:35</span>
+</div>
+</div>
+<!-- Shift Toggle -->
+<div class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-raised-control border border-hairline-border">
+<div class="flex items-center gap-2 text-muted-slate-ink">
+<span class="material-symbols-outlined" data-icon="swap_horiz">swap_horiz</span>
+</div>
+<div class="flex items-center gap-1 bg-obsidian-canvas p-0.5 rounded border border-hairline-border w-full ml-2">
+<button class="flex-1 py-0.5 px-1.5 rounded bg-signal-emerald text-on-primary font-mono-data text-mono-data text-center transition-colors duration-150" id="shift-night-btn" type="button">19:00-03:00</button>
+<button class="flex-1 py-0.5 px-1.5 rounded text-muted-slate-ink hover:text-off-white-ink font-mono-data text-mono-data text-center transition-colors duration-150" id="shift-other-btn" type="button">Other</button>
+</div>
+</div>
+<!-- Theme Switcher -->
+<button class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" id="theme-toggle-btn" type="button">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined" data-icon="dark_mode">dark_mode</span>
+<span class="font-body-md text-body-md">Theme Toggle</span>
+</span>
+<span class="font-label-sm text-label-sm text-signal-emerald">Dark</span>
+</button>
+</div>
+</aside>
+<!-- Main Workspace -->
+<main class="ml-60 min-h-screen bg-obsidian-canvas flex flex-col">
+<!-- Top Toolbar & Filter Bar -->
+<header class="sticky top-0 z-30 bg-obsidian-canvas border-b border-hairline-border px-space-lg py-space-md flex flex-col gap-space-md">
+<!-- Title Row -->
+<div class="flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<h1 class="font-headline-lg text-headline-lg text-off-white-ink">Shift Queue &amp; Handover</h1>
+<span class="px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-muted-slate-ink">
+            Shift: 13/12/2026 (19:00-03:00)
+          </span>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm text-steel-hint-ink">Last synced:</span>
+<span class="font-mono-data text-mono-data text-muted-slate-ink">21:35:04 BRT</span>
+</div>
+</div>
+<!-- Filter & Actions Row -->
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md flex-wrap">
+<!-- Segmented Filter Tabs -->
+<div aria-label="Queue Filter" class="flex items-center bg-slate-panel p-0.5 rounded-lg border border-hairline-border" role="tablist">
+<button class="filter-tab px-2.5 py-1 rounded font-body-md text-body-md text-muted-slate-ink hover:text-off-white-ink transition-colors duration-150" data-filter="all" type="button">All Today (6)</button>
+<button class="filter-tab px-2.5 py-1 rounded font-body-md-medium text-body-md-medium bg-raised-control text-signal-emerald border border-hairline-border transition-colors duration-150" data-filter="open" type="button">Open / Pending (3)</button>
+<button class="filter-tab px-2.5 py-1 rounded font-body-md text-body-md text-muted-slate-ink hover:text-off-white-ink transition-colors duration-150" data-filter="closed" type="button">Closed (3)</button>
+<button class="filter-tab px-2.5 py-1 rounded font-body-md text-body-md text-muted-slate-ink hover:text-off-white-ink transition-colors duration-150" data-filter="history" type="button">Full History</button>
+</div>
+<!-- Search Input -->
+<div class="relative w-72">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-steel-hint-ink pointer-events-none" data-icon="search">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink placeholder-steel-hint-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald transition-colors duration-150" id="queue-search" placeholder="Filter by Ticket ID, Operator, Issue..." type="text"/>
+</div>
+</div>
+<!-- Right-Aligned Action Buttons -->
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink hover:bg-surface-container-high font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" id="batch-copy-top-btn" type="button">
+<span class="material-symbols-outlined text-muted-slate-ink" data-icon="content_copy">content_copy</span>
+<span>Copy Selected to Excel (Batch A-P)</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink hover:bg-surface-container-high font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" id="export-csv-btn" type="button">
+<span class="material-symbols-outlined text-muted-slate-ink" data-icon="download">download</span>
+<span>Export CSV</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-signal-emerald hover:bg-signal-emerald-hover text-on-primary font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-primary" id="refresh-handover-btn" type="button">
+<span class="material-symbols-outlined" data-icon="refresh">refresh</span>
+<span>Refresh Handover</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Asymmetric Two-Pane Workspace -->
+<div class="flex-1 p-space-lg flex gap-space-lg items-stretch min-h-0">
+<!-- Left Pane (~62% width) — Shift Cases Data Table -->
+<section class="w-[62%] bg-slate-panel border border-hairline-border rounded-xl flex flex-col overflow-hidden">
+<div class="px-space-lg py-space-md border-b border-hairline-border flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Shift Cases</h2>
+<span class="font-mono-data text-mono-data text-muted-slate-ink">Cols A–P &amp; AS–AZ</span>
+</div>
+<span class="font-label-sm text-label-sm text-steel-hint-ink">Click row to inspect • Space to select</span>
+</div>
+<!-- Data Table -->
+<div class="flex-1 overflow-auto">
+<table class="w-full text-left border-collapse">
+<thead class="bg-raised-control/60 border-b border-hairline-border sticky top-0 z-10">
+<tr>
+<th class="py-2.5 pl-space-lg pr-2 w-9">
+<input class="rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" id="select-all-checkbox" type="checkbox"/>
+</th>
+<th class="py-2.5 px-2 font-label-sm text-label-sm text-muted-slate-ink">State</th>
+<th class="py-2.5 px-2 font-label-sm text-label-sm text-muted-slate-ink">Ticket ID</th>
+<th class="py-2.5 px-2 font-label-sm text-label-sm text-muted-slate-ink">Operator</th>
+<th class="py-2.5 px-2 font-label-sm text-label-sm text-muted-slate-ink">Issue Summary</th>
+<th class="py-2.5 px-2 font-label-sm text-label-sm text-muted-slate-ink">Timeline (Col O)</th>
+<th class="py-2.5 pl-2 pr-space-lg font-label-sm text-label-sm text-muted-slate-ink text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-hairline-border" id="cases-tbody">
+<!-- Row 1: Checked & Selected (Pending) -->
+<tr class="case-row bg-signal-emerald/10 border-l-2 border-l-signal-emerald transition-colors duration-150 hover:bg-signal-emerald/15" data-status="open">
+<td class="py-3 pl-space-lg pr-2 align-middle">
+<input checked="" class="row-checkbox rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" type="checkbox"/>
+</td>
+<td class="py-3 px-2 align-middle whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-caution/15 text-amber-caution border border-amber-caution/30 font-label-sm text-label-sm">Pending</span>
+</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-off-white-ink whitespace-nowrap">Teams - Nova Code</td>
+<td class="py-3 px-2 align-middle font-body-md text-body-md text-off-white-ink whitespace-nowrap">TechBridge</td>
+<td class="py-3 px-2 align-middle font-body-md-medium text-body-md-medium text-off-white-ink">Opposite Betting Check</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-muted-slate-ink">Operator (19:52) &gt; Team &gt; Provider (20:01)</td>
+<td class="py-3 pl-2 pr-space-lg align-middle text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm transition-colors duration-150" type="button">Edit</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-off-white-ink hover:border-signal-emerald font-label-sm text-label-sm transition-colors duration-150" data-copy="A-P: Teams - Nova Code | TechBridge" type="button">Copy A-P</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-signal-emerald hover:bg-signal-emerald/15 font-label-sm text-label-sm transition-colors duration-150" data-copy="AS-AZ: Teams - Nova Code Follow-up" type="button">Copy AS-AZ</button>
+</div>
+</td>
+</tr>
+<!-- Row 2: Checked (In Progress) -->
+<tr class="case-row bg-raised-control/30 transition-colors duration-150 hover:bg-raised-control/70" data-status="open">
+<td class="py-3 pl-space-lg pr-2 align-middle">
+<input checked="" class="row-checkbox rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" type="checkbox"/>
+</td>
+<td class="py-3 px-2 align-middle whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-caution/15 text-amber-caution border border-amber-caution/30 font-label-sm text-label-sm">In Progress</span>
+</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-off-white-ink whitespace-nowrap">Teams - HOCO</td>
+<td class="py-3 px-2 align-middle font-body-md text-body-md text-off-white-ink whitespace-nowrap">HOCO</td>
+<td class="py-3 px-2 align-middle font-body-md-medium text-body-md-medium text-off-white-ink">Game Launch Error — Turkey</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-muted-slate-ink">Operator (20:15) &gt; Team &gt; Internal (20:22)</td>
+<td class="py-3 pl-2 pr-space-lg align-middle text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm transition-colors duration-150" type="button">Edit</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-off-white-ink hover:border-signal-emerald font-label-sm text-label-sm transition-colors duration-150" data-copy="A-P: Teams - HOCO | HOCO" type="button">Copy A-P</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-signal-emerald hover:bg-signal-emerald/15 font-label-sm text-label-sm transition-colors duration-150" data-copy="AS-AZ: Teams - HOCO Follow-up" type="button">Copy AS-AZ</button>
+</div>
+</td>
+</tr>
+<!-- Row 3: Unchecked (Pending) -->
+<tr class="case-row transition-colors duration-150 hover:bg-raised-control/70" data-status="open">
+<td class="py-3 pl-space-lg pr-2 align-middle">
+<input class="row-checkbox rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" type="checkbox"/>
+</td>
+<td class="py-3 px-2 align-middle whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-caution/15 text-amber-caution border border-amber-caution/30 font-label-sm text-label-sm">Pending</span>
+</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-off-white-ink whitespace-nowrap">Teams - Slotgrator</td>
+<td class="py-3 px-2 align-middle font-body-md text-body-md text-off-white-ink whitespace-nowrap">Slotgrator</td>
+<td class="py-3 px-2 align-middle font-body-md-medium text-body-md-medium text-off-white-ink">Game Unavailable — Funky Time</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-muted-slate-ink">Operator (20:41) &gt; Team &gt; Provider (20:49)</td>
+<td class="py-3 pl-2 pr-space-lg align-middle text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm transition-colors duration-150" type="button">Edit</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-off-white-ink hover:border-signal-emerald font-label-sm text-label-sm transition-colors duration-150" data-copy="A-P: Teams - Slotgrator | Slotgrator" type="button">Copy A-P</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-signal-emerald hover:bg-signal-emerald/15 font-label-sm text-label-sm transition-colors duration-150" data-copy="AS-AZ: Teams - Slotgrator Follow-up" type="button">Copy AS-AZ</button>
+</div>
+</td>
+</tr>
+<!-- Row 4: Unchecked (Closed) -->
+<tr class="case-row transition-colors duration-150 hover:bg-raised-control/70" data-status="closed">
+<td class="py-3 pl-space-lg pr-2 align-middle">
+<input class="row-checkbox rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" type="checkbox"/>
+</td>
+<td class="py-3 px-2 align-middle whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-signal-emerald/15 text-signal-emerald border border-signal-emerald/30 font-label-sm text-label-sm">Closed</span>
+</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-off-white-ink whitespace-nowrap">Teams - Nova Code</td>
+<td class="py-3 px-2 align-middle font-body-md text-body-md text-off-white-ink whitespace-nowrap">TechBridge</td>
+<td class="py-3 px-2 align-middle font-body-md-medium text-body-md-medium text-off-white-ink">Open Round (Timeout + ISF)</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-muted-slate-ink">Operator (19:14) &gt; Team &gt; Resolved (19:21)</td>
+<td class="py-3 pl-2 pr-space-lg align-middle text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm transition-colors duration-150" type="button">Edit</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-off-white-ink hover:border-signal-emerald font-label-sm text-label-sm transition-colors duration-150" data-copy="A-P: Teams - Nova Code | TechBridge (Closed)" type="button">Copy A-P</button>
+</div>
+</td>
+</tr>
+<!-- Row 5: Unchecked (Closed) -->
+<tr class="case-row transition-colors duration-150 hover:bg-raised-control/70" data-status="closed">
+<td class="py-3 pl-space-lg pr-2 align-middle">
+<input class="row-checkbox rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" type="checkbox"/>
+</td>
+<td class="py-3 px-2 align-middle whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-signal-emerald/15 text-signal-emerald border border-signal-emerald/30 font-label-sm text-label-sm">Closed</span>
+</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-off-white-ink whitespace-nowrap">P-5391</td>
+<td class="py-3 px-2 align-middle font-body-md text-body-md text-off-white-ink whitespace-nowrap">b2bworld</td>
+<td class="py-3 px-2 align-middle font-body-md-medium text-body-md-medium text-off-white-ink">Round Details &amp; Hand History</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-muted-slate-ink">Operator (19:30) &gt; Team &gt; Resolved (19:36)</td>
+<td class="py-3 pl-2 pr-space-lg align-middle text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm transition-colors duration-150" type="button">Edit</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-off-white-ink hover:border-signal-emerald font-label-sm text-label-sm transition-colors duration-150" data-copy="A-P: P-5391 | b2bworld (Closed)" type="button">Copy A-P</button>
+</div>
+</td>
+</tr>
+<!-- Row 6: Unchecked (Closed) -->
+<tr class="case-row transition-colors duration-150 hover:bg-raised-control/70" data-status="closed">
+<td class="py-3 pl-space-lg pr-2 align-middle">
+<input class="row-checkbox rounded bg-obsidian-canvas border-hairline-border text-signal-emerald focus:ring-signal-emerald focus:ring-offset-0" type="checkbox"/>
+</td>
+<td class="py-3 px-2 align-middle whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-signal-emerald/15 text-signal-emerald border border-signal-emerald/30 font-label-sm text-label-sm">Closed</span>
+</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-off-white-ink whitespace-nowrap">Teams - XLarge</td>
+<td class="py-3 px-2 align-middle font-body-md text-body-md text-off-white-ink whitespace-nowrap">XLarge</td>
+<td class="py-3 px-2 align-middle font-body-md-medium text-body-md-medium text-off-white-ink">Evolution Legitimacy (&lt; 5k)</td>
+<td class="py-3 px-2 align-middle font-mono-data text-mono-data text-muted-slate-ink">Operator (21:02) &gt; Team &gt; Resolved (21:11)</td>
+<td class="py-3 pl-2 pr-space-lg align-middle text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-raised-control border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-label-sm text-label-sm transition-colors duration-150" type="button">Edit</button>
+<button class="copy-action-btn px-2 py-1 rounded bg-raised-control border border-hairline-border text-off-white-ink hover:border-signal-emerald font-label-sm text-label-sm transition-colors duration-150" data-copy="A-P: Teams - XLarge | XLarge (Closed)" type="button">Copy A-P</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Compact Bottom Selection Footer Bar -->
+<div class="px-space-lg py-space-sm bg-raised-control border-t border-hairline-border flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-mono-data text-mono-data text-signal-emerald" id="selected-count-label">2 rows selected</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="px-2.5 py-1 rounded bg-slate-panel border border-hairline-border text-off-white-ink hover:border-signal-emerald font-body-md-medium text-body-md-medium transition-colors duration-150" id="copy-rows-ap-btn" type="button">
+              Copy 2 Rows (A-P)
+            </button>
+<button class="px-2.5 py-1 rounded bg-slate-panel border border-hairline-border text-signal-emerald hover:bg-signal-emerald/15 font-body-md-medium text-body-md-medium transition-colors duration-150" id="copy-followups-asaz-btn" type="button">
+              Copy 2 Follow-ups (AS-AZ)
+            </button>
+</div>
+</div>
+</section>
+<!-- Right Pane (~38% width) — Live Handover & Escalation Composer -->
+<section class="w-[38%] bg-slate-panel border border-hairline-border rounded-xl flex flex-col overflow-hidden">
+<!-- Segmented Mode Switcher -->
+<div class="px-space-lg py-space-md border-b border-hairline-border flex items-center justify-between gap-space-sm">
+<div class="flex items-center bg-obsidian-canvas p-0.5 rounded-lg border border-hairline-border w-full">
+<button class="flex-1 py-1.5 px-3 rounded bg-raised-control text-signal-emerald border border-hairline-border font-body-md-medium text-body-md-medium text-center transition-colors duration-150" id="mode-handover-btn" type="button">
+              Shift Handover (Template 4)
+            </button>
+<button class="flex-1 py-1.5 px-3 rounded text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md text-center transition-colors duration-150" id="mode-escalation-btn" type="button">
+              Escalation (Template 3)
+            </button>
+</div>
+</div>
+<!-- Structured Editable Composer -->
+<div class="flex-1 p-space-lg overflow-auto flex flex-col gap-space-md">
+<div class="flex-1 p-space-md rounded-lg bg-obsidian-canvas border border-hairline-border font-mono-data text-mono-data text-off-white-ink leading-relaxed focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald whitespace-pre-wrap" contenteditable="true" id="composer-content" spellcheck="false">Open:
+• Teams - Nova Code (TechBridge) — Opposite Betting Check | Owner: Provider | State: Pending (20:01)
+• Teams - HOCO (HOCO) — Game Launch Error — Turkey | Owner: Internal | State: In Progress (20:22)
+• Teams - Slotgrator (Slotgrator) — Game Unavailable — Funky Time | Owner: Provider | State: Pending (20:49)
+
+Watching:
+• Monitor Turkey geo-routing latency for HOCO launch endpoints; no new operator reports since 20:25.
+
+Done:
+• Teams - Nova Code (TechBridge) — Open Round (Timeout + ISF) | Resolved via ISF settlement (19:21)
+• P-5391 (b2bworld) — Round Details &amp; Hand History | Exported &amp; verified with operator (19:36)
+• Teams - XLarge (XLarge) — Evolution Legitimacy (&lt; 5k) | Confirmed legitimate &amp; closed (21:11)
+
+Follow-ups:
+• Follow up with Evolution after 24h on Teams - Nova Code and Slotgrator</div>
+</div>
+<!-- Action Footer -->
+<div class="px-space-lg py-space-md bg-raised-control border-t border-hairline-border flex items-center justify-between gap-space-sm">
+<button class="px-3 py-1.5 rounded-lg bg-slate-panel border border-hairline-border text-muted-slate-ink hover:text-off-white-ink font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" id="reset-autofill-btn" type="button">
+            Reset Auto-Fill
+          </button>
+<button class="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-signal-emerald hover:bg-signal-emerald-hover text-on-primary font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-primary" id="copy-handover-btn" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+<span>Copy Handover for Teams</span>
+</button>
+</div>
+</section>
+</div>
+</main>
+<!-- Minimal Toast Notification -->
+<div class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-3 py-2 rounded-lg bg-raised-control border border-signal-emerald text-off-white-ink font-body-md-medium text-body-md-medium" id="toast">
+<span class="material-symbols-outlined text-signal-emerald" data-icon="check_circle">check_circle</span>
+<span id="toast-message">Copied to clipboard</span>
+</div>
+<script>
+    (function () {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toast-message');
+      let toastTimer;
+
+      function showToast(msg) {
+        toastMessage.textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 2000);
+      }
+
+      // Selection counter logic
+      const checkboxes = document.querySelectorAll('.row-checkbox');
+      const selectAll = document.getElementById('select-all-checkbox');
+      const selectedCountLabel = document.getElementById('selected-count-label');
+      const copyRowsBtn = document.getElementById('copy-rows-ap-btn');
+      const copyFollowupsBtn = document.getElementById('copy-followups-asaz-btn');
+
+      function updateSelectionUI() {
+        const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
+        selectedCountLabel.textContent = `${checkedCount} ${checkedCount === 1 ? 'row' : 'rows'} selected`;
+        copyRowsBtn.textContent = `Copy ${checkedCount} ${checkedCount === 1 ? 'Row' : 'Rows'} (A-P)`;
+        copyFollowupsBtn.textContent = `Copy ${checkedCount} ${checkedCount === 1 ? 'Follow-up' : 'Follow-ups'} (AS-AZ)`;
+      }
+
+      checkboxes.forEach(cb => {
+        cb.addEventListener('change', updateSelectionUI);
+      });
+
+      selectAll.addEventListener('change', (e) => {
+        checkboxes.forEach(cb => {
+          if (cb.closest('tr').style.display !== 'none') {
+            cb.checked = e.target.checked;
+          }
+        });
+        updateSelectionUI();
+      });
+
+      // Filter tabs & search
+      const filterTabs = document.querySelectorAll('.filter-tab');
+      const searchInput = document.getElementById('queue-search');
+      const rows = document.querySelectorAll('.case-row');
+      let activeFilter = 'open';
+
+      function applyFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        rows.forEach(row => {
+          const status = row.getAttribute('data-status');
+          const text = row.textContent.toLowerCase();
+          const matchesFilter = activeFilter === 'all' || activeFilter === 'history' || status === activeFilter;
+          const matchesSearch = !query || text.includes(query);
+          row.style.display = (matchesFilter && matchesSearch) ? '' : 'none';
+        });
+      }
+
+      filterTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          activeFilter = tab.getAttribute('data-filter');
+          filterTabs.forEach(t => {
+            t.classList.remove('bg-raised-control', 'text-signal-emerald', 'border', 'border-hairline-border', 'font-body-md-medium', 'text-body-md-medium');
+            t.classList.add('text-muted-slate-ink', 'font-body-md', 'text-body-md');
+          });
+          tab.classList.add('bg-raised-control', 'text-signal-emerald', 'border', 'border-hairline-border', 'font-body-md-medium', 'text-body-md-medium');
+          tab.classList.remove('text-muted-slate-ink', 'font-body-md', 'text-body-md');
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+
+      // Copy buttons
+      document.querySelectorAll('.copy-action-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const text = btn.getAttribute('data-copy');
+          navigator.clipboard?.writeText(text).catch(() => {});
+          showToast(`Copied ${text}`);
+        });
+      });
+
+      document.getElementById('batch-copy-top-btn').addEventListener('click', () => showToast('Copied selected rows (Batch A-P)'));
+      copyRowsBtn.addEventListener('click', () => showToast('Copied selected rows (A-P)'));
+      copyFollowupsBtn.addEventListener('click', () => showToast('Copied selected follow-ups (AS-AZ)'));
+      document.getElementById('export-csv-btn').addEventListener('click', () => showToast('Exported shift queue CSV'));
+      document.getElementById('refresh-handover-btn').addEventListener('click', () => showToast('Handover template refreshed'));
+
+      // Composer mode switcher
+      const handoverBtn = document.getElementById('mode-handover-btn');
+      const escalationBtn = document.getElementById('mode-escalation-btn');
+      const composerContent = document.getElementById('composer-content');
+
+      const handoverTemplate = composerContent.textContent;
+      const escalationTemplate = `Escalation Notice (Template 3)
+Ticket: Teams - HOCO
+Operator: HOCO
+Issue: Game Launch Error — Turkey
+Timeline: Operator (20:15) > Team > Internal (20:22)
+Impact: Players in TR region unable to initialize game session.
+Action Required: L2 / Network team to verify TR edge routing.`;
+
+      handoverBtn.addEventListener('click', () => {
+        handoverBtn.classList.add('bg-raised-control', 'text-signal-emerald', 'border', 'border-hairline-border', 'font-body-md-medium', 'text-body-md-medium');
+        handoverBtn.classList.remove('text-muted-slate-ink', 'font-body-md', 'text-body-md');
+        escalationBtn.classList.remove('bg-raised-control', 'text-signal-emerald', 'border', 'border-hairline-border', 'font-body-md-medium', 'text-body-md-medium');
+        escalationBtn.classList.add('text-muted-slate-ink', 'font-body-md', 'text-body-md');
+        composerContent.textContent = handoverTemplate;
+      });
+
+      escalationBtn.addEventListener('click', () => {
+        escalationBtn.classList.add('bg-raised-control', 'text-signal-emerald', 'border', 'border-hairline-border', 'font-body-md-medium', 'text-body-md-medium');
+        escalationBtn.classList.remove('text-muted-slate-ink', 'font-body-md', 'text-body-md');
+        handoverBtn.classList.remove('bg-raised-control', 'text-signal-emerald', 'border', 'border-hairline-border', 'font-body-md-medium', 'text-body-md-medium');
+        handoverBtn.classList.add('text-muted-slate-ink', 'font-body-md', 'text-body-md');
+        composerContent.textContent = escalationTemplate;
+      });
+
+      document.getElementById('reset-autofill-btn').addEventListener('click', () => {
+        composerContent.textContent = handoverTemplate;
+        showToast('Auto-fill reset');
+      });
+
+      document.getElementById('copy-handover-btn').addEventListener('click', () => {
+        navigator.clipboard?.writeText(composerContent.textContent).catch(() => {});
+        showToast('Handover copied for Teams');
+      });
+    })();
+  </script>
+</body></html>

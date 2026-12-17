@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Triage &amp; Runbook Assistant — GV Support Desk</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#333539",
+            "on-secondary-container": "#b2b5c1",
+            "background": "#111317",
+            "on-tertiary-fixed-variant": "#842225",
+            "inverse-surface": "#e2e2e8",
+            "outline-variant": "#3c4a42",
+            "primary-fixed-dim": "#4edea3",
+            "surface-tint": "#4edea3",
+            "tertiary": "#ffb3af",
+            "tertiary-container": "#fc7c78",
+            "secondary-fixed": "#dfe2ef",
+            "signal-emerald-hover": "#0EA572",
+            "on-primary": "#003824",
+            "on-tertiary-container": "#711419",
+            "on-surface": "#e2e2e8",
+            "secondary-fixed-dim": "#c3c6d2",
+            "surface-dim": "#111317",
+            "error": "#ffb4ab",
+            "surface-container": "#1e2024",
+            "surface": "#111317",
+            "on-error": "#690005",
+            "surface-container-low": "#1a1c20",
+            "primary-fixed": "#6ffbbe",
+            "inverse-primary": "#006c49",
+            "error-container": "#93000a",
+            "surface-bright": "#37393e",
+            "outline": "#86948a",
+            "tertiary-fixed-dim": "#ffb3af",
+            "tertiary-fixed": "#ffdad7",
+            "on-primary-container": "#00422b",
+            "on-tertiary-fixed": "#410005",
+            "sky-escalation": "#3B82F6",
+            "raised-control": "#1E222B",
+            "primary": "#4edea3",
+            "signal-emerald": "#10B981",
+            "surface-container-high": "#282a2e",
+            "steel-hint-ink": "#646C7E",
+            "surface-container-lowest": "#0c0e12",
+            "on-primary-fixed-variant": "#005236",
+            "surface-container-highest": "#333539",
+            "amber-caution": "#E5A93C",
+            "on-primary-fixed": "#002113",
+            "on-tertiary": "#650911",
+            "crimson-guard": "#E05A5A",
+            "inverse-on-surface": "#2f3035",
+            "muted-slate-ink": "#939BAE",
+            "obsidian-canvas": "#0F1115",
+            "on-secondary": "#2c303a",
+            "hairline-border": "#272C37",
+            "on-background": "#e2e2e8",
+            "slate-panel": "#161920",
+            "secondary": "#c3c6d2",
+            "on-error-container": "#ffdad6",
+            "on-surface-variant": "#bbcabf",
+            "on-secondary-fixed": "#181c24",
+            "on-secondary-fixed-variant": "#434751",
+            "primary-container": "#10b981",
+            "off-white-ink": "#EDEFF4",
+            "secondary-container": "#434751"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-lg": "16px",
+            "space-md": "12px",
+            "margin": "16px",
+            "space-xs": "4px",
+            "gutter": "12px",
+            "space-sm": "8px",
+            "space-xl": "24px"
+          },
+          "fontFamily": {
+            "mono-data": ["JetBrains Mono", "monospace"],
+            "body-md-medium": ["Geist", "sans-serif"],
+            "headline-lg": ["Geist", "sans-serif"],
+            "label-sm": ["Geist", "sans-serif"],
+            "body-md": ["Geist", "sans-serif"],
+            "headline-md": ["Geist", "sans-serif"]
+          },
+          "fontSize": {
+            "mono-data": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+    }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #272C37 #0F1115;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-canvas text-off-white-ink font-body-md text-body-md antialiased selection:bg-signal-emerald/20 selection:text-primary">
+<!-- Fixed Left Navigation Sidebar (Shared Component: SideNavBar) -->
+<aside class="fixed top-0 left-0 h-screen w-60 flex flex-col justify-between p-space-md z-40 bg-slate-panel dark:bg-slate-panel border-r border-hairline-border dark:border-hairline-border">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-2.5 px-2 py-2 mb-space-lg border-b border-hairline-border pb-space-md">
+<div class="w-7 h-7 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-signal-emerald">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+</div>
+<div class="min-w-0">
+<div class="font-headline-md text-headline-md text-off-white-ink dark:text-off-white-ink truncate">GV Support Desk</div>
+<div class="font-label-sm text-label-sm text-steel-hint-ink truncate">NOC &amp; L1 Support</div>
+</div>
+</div>
+<!-- Primary Navigation -->
+<nav aria-label="Main Navigation" class="space-y-1">
+<a class="flex items-center gap-3 py-2 pl-3 pr-2 rounded-lg text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="bolt">bolt</span>
+<span>Quick Case</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2 pl-3 pr-2 bg-signal-emerald/10 text-signal-emerald dark:text-primary border-l-2 border-signal-emerald dark:border-primary font-body-md-medium text-body-md-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span>Triage &amp; Guides</span>
+</a>
+<a class="flex items-center justify-between py-2 pl-3 pr-2 rounded-lg text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink transition-colors duration-150" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="inbox">inbox</span>
+<span>Shift Queue</span>
+</span>
+<span class="px-1.5 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink">3 open</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-2 rounded-lg text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="tune">tune</span>
+<span>Scenarios &amp; Settings</span>
+</a>
+</nav>
+</div>
+<!-- Pinned Bottom Utility Block -->
+<div class="pt-space-md border-t border-hairline-border space-y-2.5">
+<!-- Live Dual Clock -->
+<div class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-obsidian-canvas border border-hairline-border">
+<div class="flex items-center gap-2 text-muted-slate-ink">
+<span class="material-symbols-outlined text-steel-hint-ink" data-icon="schedule">schedule</span>
+<span class="font-mono-data text-mono-data text-off-white-ink" id="sidebar-brt">BRT 21:35</span>
+</div>
+<span class="text-steel-hint-ink font-mono-data text-mono-data">/</span>
+<span class="font-mono-data text-mono-data text-signal-emerald" id="sidebar-utc">UTC 00:35</span>
+</div>
+<!-- Shift Switcher -->
+<div class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-raised-control border border-hairline-border">
+<div class="flex items-center gap-1.5 text-muted-slate-ink">
+<span class="material-symbols-outlined text-steel-hint-ink" data-icon="swap_horiz">swap_horiz</span>
+<span class="font-label-sm text-label-sm">Shift</span>
+</div>
+<div class="flex items-center gap-1 bg-obsidian-canvas p-0.5 rounded border border-hairline-border">
+<button class="px-1.5 py-0.5 rounded bg-signal-emerald/15 text-signal-emerald font-mono-data text-mono-data" type="button">19:00-03:00</button>
+<button class="px-1.5 py-0.5 rounded text-muted-slate-ink hover:text-off-white-ink font-mono-data text-mono-data transition-colors" type="button">Other</button>
+</div>
+</div>
+<!-- Dark Mode Toggle -->
+<div class="flex items-center justify-between px-2 py-1">
+<div class="flex items-center gap-2 text-muted-slate-ink">
+<span class="material-symbols-outlined text-steel-hint-ink" data-icon="dark_mode">dark_mode</span>
+<span class="font-body-md text-body-md">Dark Mode</span>
+</div>
+<button aria-label="Toggle Dark Mode" class="w-9 h-5 rounded-full bg-signal-emerald/25 border border-signal-emerald/50 relative transition-colors" type="button">
+<span class="absolute right-0.5 top-0.5 w-3.5 h-3.5 rounded-full bg-signal-emerald"></span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Main Workspace -->
+<main class="ml-60 min-h-screen bg-obsidian-canvas">
+<!-- Top View Header & Sub-Navigation Tabs -->
+<header class="bg-slate-panel border-b border-hairline-border px-space-xl pt-space-lg">
+<div class="flex items-start justify-between gap-space-md mb-space-md">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-off-white-ink">Triage &amp; Runbook Assistant</h1>
+<p class="font-body-md text-body-md text-muted-slate-ink mt-0.5">Interactive diagnostics from Game Launch, Game Round, and Round Check runbooks</p>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-1 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-muted-slate-ink">L1 NOC RUNBOOK v4.2</span>
+</div>
+</div>
+<!-- Horizontal Tab Strip -->
+<nav aria-label="Triage Sections" class="flex items-center gap-space-xl -mb-px">
+<button class="pb-2.5 border-b-2 border-signal-emerald text-signal-emerald font-body-md-medium text-body-md-medium" type="button">
+          Log Diagnostics
+        </button>
+<button class="pb-2.5 border-b-2 border-transparent text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" type="button">
+          Step 0 Info Builder
+        </button>
+<button class="pb-2.5 border-b-2 border-transparent text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" type="button">
+          Share Rules &amp; 5k Check
+        </button>
+<button class="pb-2.5 border-b-2 border-transparent text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" type="button">
+          Company Glossary
+        </button>
+</nav>
+</header>
+<!-- Asymmetric Two-Column Main Content Grid (~60% Left / ~40% Right) -->
+<div class="p-space-xl grid grid-cols-12 gap-space-lg items-start">
+<!-- Left Column (~60% -> 7 cols): Interactive Log Diagnostic Tree -->
+<section class="col-span-12 lg:col-span-7 space-y-space-md">
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-md">
+<!-- Segmented Playbook Selector Bar -->
+<div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-obsidian-canvas border border-hairline-border" role="tablist">
+<button class="py-1.5 px-2.5 rounded font-body-md text-body-md text-muted-slate-ink hover:text-off-white-ink transition-colors text-center" type="button">
+              Game Launch Issues
+            </button>
+<button class="py-1.5 px-2.5 rounded bg-raised-control border border-hairline-border font-body-md-medium text-body-md-medium text-signal-emerald text-center" type="button">
+              Game Round Issues
+            </button>
+<button class="py-1.5 px-2.5 rounded font-body-md text-body-md text-muted-slate-ink hover:text-off-white-ink transition-colors text-center" type="button">
+              Game Round Check Request
+            </button>
+</div>
+<!-- Section Label -->
+<div class="pt-1">
+<h2 class="font-label-sm text-label-sm uppercase text-muted-slate-ink">WHAT DO YOU SEE IN BACKOFFICE LOGS?</h2>
+</div>
+<!-- Vertical List of Clickable Diagnostic Symptom Rows -->
+<div class="border border-hairline-border rounded-lg divide-y divide-hairline-border overflow-hidden bg-obsidian-canvas" id="symptom-list">
+<button class="symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 bg-signal-emerald/10 border-l-2 border-signal-emerald text-off-white-ink font-body-md-medium text-body-md-medium transition-colors" data-symptom="0" type="button">
+<span>First wager timed out, retry failed with Insufficient Funds (round stays open)</span>
+<span class="material-symbols-outlined text-signal-emerald shrink-0" data-icon="chevron_right">chevron_right</span>
+</button>
+<button class="symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 hover:bg-raised-control text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" data-symptom="1" type="button">
+<span>Round has a wager accepted, but no result transaction ever arrived</span>
+<span class="material-symbols-outlined text-steel-hint-ink shrink-0" data-icon="chevron_right">chevron_right</span>
+</button>
+<button class="symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 hover:bg-raised-control text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" data-symptom="2" type="button">
+<span>Operator Response is REJECT or returned an error code</span>
+<span class="material-symbols-outlined text-steel-hint-ink shrink-0" data-icon="chevron_right">chevron_right</span>
+</button>
+<button class="symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 hover:bg-raised-control text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" data-symptom="3" type="button">
+<span>Operator Request differs from Provider Request (amount, currency, or player)</span>
+<span class="material-symbols-outlined text-steel-hint-ink shrink-0" data-icon="chevron_right">chevron_right</span>
+</button>
+<button class="symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 hover:bg-raised-control text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" data-symptom="4" type="button">
+<span>Everything accepted, but player balance or amounts differ (money discrepancy)</span>
+<span class="material-symbols-outlined text-steel-hint-ink shrink-0" data-icon="chevron_right">chevron_right</span>
+</button>
+<button class="symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 hover:bg-raised-control text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors" data-symptom="5" type="button">
+<span>Rollback transaction present on the round</span>
+<span class="material-symbols-outlined text-steel-hint-ink shrink-0" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+<!-- Diagnosis Output Panel -->
+<div class="bg-raised-control border border-hairline-border rounded-lg p-space-lg space-y-space-md" id="diagnosis-panel">
+<div class="flex flex-wrap items-center justify-between gap-2 pb-space-sm border-b border-hairline-border">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-sky-escalation/15 border border-sky-escalation/40 text-sky-escalation font-label-sm text-label-sm" id="diag-side-badge">
+                  Probable Side: Operator Side
+                </span>
+<span class="px-2 py-0.5 rounded bg-obsidian-canvas border border-hairline-border text-muted-slate-ink font-mono-data text-mono-data" id="diag-tag">
+                  Money / Balance Check
+                </span>
+</div>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">RUNBOOK: GR-01</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-off-white-ink mb-2">Next Steps &amp; Evidence to Gather</h3>
+<ul class="space-y-1.5 text-body-md text-off-white-ink" id="diag-steps">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-signal-emerald mt-0.5 shrink-0" data-icon="check_circle">check_circle</span>
+<span>Capture Operator Request &amp; Operator Response screenshots for both wager attempts</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-signal-emerald mt-0.5 shrink-0" data-icon="check_circle">check_circle</span>
+<span>Record Round ID, Player ID, and UTC timestamp</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-signal-emerald mt-0.5 shrink-0" data-icon="check_circle">check_circle</span>
+<span>Verify whether pattern occurs on other rounds for this operator</span>
+</li>
+</ul>
+</div>
+<!-- Escalation Rule Notice (Amber Caution Stripe) -->
+<div class="bg-obsidian-canvas border border-hairline-border border-l-[3px] border-l-amber-caution rounded-r-lg px-space-md py-2.5 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-amber-caution shrink-0 mt-0.5" data-icon="warning">warning</span>
+<p class="font-body-md-medium text-body-md-medium text-off-white-ink" id="diag-rule">
+                Rule: Always escalate unresolved balance discrepancies or if 3+ operators are affected.
+              </p>
+</div>
+<!-- Primary CTA -->
+<div class="flex justify-end pt-1">
+<button class="inline-flex items-center gap-2 px-space-lg py-2 rounded-lg bg-signal-emerald hover:bg-signal-emerald-hover text-on-primary font-body-md-medium text-body-md-medium transition-colors" type="button">
+<span>Apply Scenario to Quick Case</span>
+<span class="material-symbols-outlined" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Column (~40% -> 5 cols): Utility Reference Stack -->
+<aside class="col-span-12 lg:col-span-5 space-y-space-md">
+<!-- Panel 1: BRT to UTC Time Converter -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-sm">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Backoffice Time Converter</h2>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">UTC-3 → UTC+0</span>
+</div>
+<div class="flex items-end gap-2">
+<div class="flex-1">
+<label class="block font-label-sm text-label-sm text-muted-slate-ink mb-1" for="brt-input">BRT Time (UTC-3)</label>
+<div class="flex items-center gap-1.5">
+<input class="w-full rounded-lg bg-obsidian-canvas border border-hairline-border px-2.5 py-1.5 font-mono-data text-mono-data text-off-white-ink focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald outline-none" id="brt-input" type="text" value="21:35"/>
+<button class="px-2.5 py-1.5 rounded-lg bg-raised-control hover:bg-surface-container-high border border-hairline-border font-label-sm text-label-sm text-off-white-ink transition-colors" id="brt-now-btn" type="button">Now</button>
+</div>
+</div>
+<div class="pb-2 text-steel-hint-ink">
+<span class="material-symbols-outlined" data-icon="arrow_forward">arrow_forward</span>
+</div>
+<div class="flex-1">
+<span class="block font-label-sm text-label-sm text-muted-slate-ink mb-1">Converted Output</span>
+<div class="flex items-center justify-between gap-2 rounded-lg bg-raised-control border border-hairline-border px-2.5 py-1.5">
+<span class="font-mono-data text-mono-data text-signal-emerald truncate" id="utc-output">00:35 UTC (14/12/2026)</span>
+</div>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised-control hover:bg-surface-container-high border border-hairline-border font-body-md-medium text-body-md-medium text-off-white-ink transition-colors" id="copy-utc-btn" type="button">
+<span class="material-symbols-outlined text-signal-emerald" data-icon="content_copy">content_copy</span>
+<span>Copy UTC</span>
+</button>
+</div>
+</div>
+<!-- Panel 2: Step 0 Missing Info Builder -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-sm">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Quick First Reply (Missing Info)</h2>
+<span class="font-label-sm text-label-sm text-steel-hint-ink">STEP 0</span>
+</div>
+<div class="grid grid-cols-2 gap-2 pt-1">
+<label class="flex items-center gap-2 p-2 rounded-lg bg-obsidian-canvas border border-hairline-border cursor-pointer hover:border-signal-emerald/50 transition-colors">
+<input checked="" class="step0-cb rounded bg-raised-control border-hairline-border text-signal-emerald focus:ring-signal-emerald" data-label="Player / Round / Session ID" type="checkbox"/>
+<span class="font-body-md text-body-md text-off-white-ink">Player / Round / Session ID</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded-lg bg-obsidian-canvas border border-hairline-border cursor-pointer hover:border-signal-emerald/50 transition-colors">
+<input checked="" class="step0-cb rounded bg-raised-control border-hairline-border text-signal-emerald focus:ring-signal-emerald" data-label="Game Name &amp; ID" type="checkbox"/>
+<span class="font-body-md text-body-md text-off-white-ink">Game Name &amp; ID</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded-lg bg-obsidian-canvas border border-hairline-border cursor-pointer hover:border-signal-emerald/50 transition-colors">
+<input class="step0-cb rounded bg-raised-control border-hairline-border text-signal-emerald focus:ring-signal-emerald" data-label="Exact Time &amp; Timezone" type="checkbox"/>
+<span class="font-body-md text-body-md text-off-white-ink">Exact Time &amp; Timezone</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded-lg bg-obsidian-canvas border border-hairline-border cursor-pointer hover:border-signal-emerald/50 transition-colors">
+<input checked="" class="step0-cb rounded bg-raised-control border-hairline-border text-signal-emerald focus:ring-signal-emerald" data-label="Error Message or Screenshot" type="checkbox"/>
+<span class="font-body-md text-body-md text-off-white-ink">Error Message / Screenshot</span>
+</label>
+</div>
+<div class="rounded-lg bg-obsidian-canvas border border-hairline-border p-space-md">
+<p class="font-body-md text-body-md text-muted-slate-ink leading-relaxed" id="step0-preview">
+              Hello, could you please share the Player / Round / Session ID, Game Name &amp; ID, and the exact Error Message or Screenshot so we can investigate this further?
+            </p>
+</div>
+<div class="flex justify-end">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-raised-control hover:bg-surface-container-high border border-hairline-border font-body-md-medium text-body-md-medium text-off-white-ink transition-colors" id="copy-reply-btn" type="button">
+<span class="material-symbols-outlined text-signal-emerald" data-icon="content_copy">content_copy</span>
+<span>Copy First Reply</span>
+</button>
+</div>
+</div>
+<!-- Panel 3: Share Policy & Evolution 5k Rule -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Share Policy &amp; Evolution 5k Rule</h2>
+<span class="material-symbols-outlined text-steel-hint-ink" data-icon="shield">shield</span>
+</div>
+<!-- Compact 2-Column Reference Table -->
+<div class="grid grid-cols-2 border border-hairline-border rounded-lg overflow-hidden bg-obsidian-canvas">
+<div class="p-space-sm border-r border-hairline-border">
+<div class="font-label-sm text-label-sm text-signal-emerald mb-1.5">Allowed to Share with Operator</div>
+<ul class="space-y-1 font-body-md text-body-md text-off-white-ink">
+<li class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald"></span>
+<span>Operator Request</span>
+</li>
+<li class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald"></span>
+<span>Operator Response</span>
+</li>
+<li class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald"></span>
+<span>Hand History</span>
+</li>
+</ul>
+</div>
+<div class="p-space-sm">
+<div class="font-label-sm text-label-sm text-crimson-guard mb-1.5">Never Share</div>
+<ul class="space-y-1 font-body-md text-body-md text-muted-slate-ink">
+<li class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-crimson-guard"></span>
+<span>Provider Request</span>
+</li>
+<li class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-crimson-guard"></span>
+<span>Provider Response</span>
+</li>
+<li class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-crimson-guard"></span>
+<span>Full Log</span>
+</li>
+</ul>
+</div>
+</div>
+<!-- Evolution 30-Day Net Win Check -->
+<div class="pt-space-sm border-t border-hairline-border space-y-2">
+<label class="block font-label-sm text-label-sm text-muted-slate-ink" for="evo-netwin">Evolution 30-Day Net Win Check</label>
+<div class="flex items-center gap-2">
+<input class="w-32 rounded-lg bg-obsidian-canvas border border-hairline-border px-2.5 py-1.5 font-mono-data text-mono-data text-off-white-ink focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald outline-none" id="evo-netwin" type="text" value="3,450 EUR"/>
+<span class="flex-1 px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-signal-emerald truncate" id="evo-status">
+                Below 5,000 threshold — Do not escalate to Evolution Risk
+              </span>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<script>
+    (function () {
+      const diagnoses = [
+        {
+          side: "Probable Side: Operator Side",
+          tag: "Money / Balance Check",
+          steps: [
+            "Capture Operator Request & Operator Response screenshots for both wager attempts",
+            "Record Round ID, Player ID, and UTC timestamp",
+            "Verify whether pattern occurs on other rounds for this operator"
+          ],
+          rule: "Rule: Always escalate unresolved balance discrepancies or if 3+ operators are affected."
+        },
+        {
+          side: "Probable Side: Provider / Timeout",
+          tag: "Open Round / Missing Result",
+          steps: [
+            "Check if provider sent a result/win webhook that failed to reach Backoffice",
+            "Verify round status in Provider Backoffice (settled vs open)",
+            "Collect Round ID, Game ID, and wager timestamp in UTC"
+          ],
+          rule: "Rule: Escalate to L2/Provider if round remains open > 15 minutes after last action."
+        },
+        {
+          side: "Probable Side: Operator Side",
+          tag: "Error Code / REJECT",
+          steps: [
+            "Inspect exact error code and message in Operator Response payload",
+            "Cross-check error code against Operator Integration Guide",
+            "Confirm if player session expired or balance validation failed"
+          ],
+          rule: "Rule: Do not escalate single-player REJECT unless error code is undocumented."
+        },
+        {
+          side: "Probable Side: Mapping / Integration",
+          tag: "Payload Mismatch",
+          steps: [
+            "Compare currency, amount decimal precision, and player ID formatting",
+            "Capture both Operator Request and Provider Request (internal only)",
+            "Check recent operator configuration or currency multiplier changes"
+          ],
+          rule: "Rule: Never share Provider Request with the Operator; escalate internally to L2."
+        },
+        {
+          side: "Probable Side: Reconciliation Needed",
+          tag: "Money Discrepancy",
+          steps: [
+            "Calculate exact delta between wager, win, and player wallet balance",
+            "Export Hand History and Operator transaction IDs",
+            "Verify if bonus funds or free spins were active on the round"
+          ],
+          rule: "Rule: Always escalate unresolved balance discrepancies or if 3+ operators are affected."
+        },
+        {
+          side: "Probable Side: Expected / Timeout Recovery",
+          tag: "Rollback / Cancel",
+          steps: [
+            "Confirm rollback transaction was accepted by Operator (HTTP 200 / OK)",
+            "Verify player balance was credited back the exact wager amount",
+            "Provide Hand History and rollback timestamp to Operator if requested"
+          ],
+          rule: "Rule: Escalate only if Operator rejected the rollback or balance was not restored."
+        }
+      ];
+
+      const rows = document.querySelectorAll(".symptom-row");
+      const sideBadge = document.getElementById("diag-side-badge");
+      const tagEl = document.getElementById("diag-tag");
+      const stepsEl = document.getElementById("diag-steps");
+      const ruleEl = document.getElementById("diag-rule");
+
+      rows.forEach((row) => {
+        row.addEventListener("click", () => {
+          const idx = parseInt(row.getAttribute("data-symptom"), 10);
+          const data = diagnoses[idx];
+
+          rows.forEach((r) => {
+            r.className = "symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 hover:bg-raised-control text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors";
+            const icon = r.querySelector(".material-symbols-outlined");
+            if (icon) {
+              icon.classList.remove("text-signal-emerald");
+              icon.classList.add("text-steel-hint-ink");
+            }
+          });
+
+          row.className = "symptom-row w-full text-left px-space-md py-2.5 flex items-center justify-between gap-3 bg-signal-emerald/10 border-l-2 border-signal-emerald text-off-white-ink font-body-md-medium text-body-md-medium transition-colors";
+          const activeIcon = row.querySelector(".material-symbols-outlined");
+          if (activeIcon) {
+            activeIcon.classList.remove("text-steel-hint-ink");
+            activeIcon.classList.add("text-signal-emerald");
+          }
+
+          sideBadge.textContent = data.side;
+          tagEl.textContent = data.tag;
+          ruleEl.textContent = data.rule;
+          stepsEl.innerHTML = data.steps
+            .map(
+              (s) =>
+                `<li class="flex items-start gap-2"><span class="material-symbols-outlined text-signal-emerald mt-0.5 shrink-0">check_circle</span><span>${s}</span></li>`
+            )
+            .join("");
+        });
+      });
+
+      // BRT to UTC Converter
+      const brtInput = document.getElementById("brt-input");
+      const utcOutput = document.getElementById("utc-output");
+      const brtNowBtn = document.getElementById("brt-now-btn");
+      const copyUtcBtn = document.getElementById("copy-utc-btn");
+
+      function convertBrtToUtc(val) {
+        const match = val.trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!match) return;
+        let h = parseInt(match[1], 10);
+        const m = parseInt(match[2], 10);
+        if (h > 23 || m > 59) return;
+        let utcH = (h + 3) % 24;
+        const nextDay = h + 3 >= 24 ? "14/12/2026" : "13/12/2026";
+        utcOutput.textContent = `${String(utcH).padStart(2, "0")}:${String(m).padStart(2, "0")} UTC (${nextDay})`;
+      }
+
+      brtInput.addEventListener("input", (e) => convertBrtToUtc(e.target.value));
+      brtNowBtn.addEventListener("click", () => {
+        brtInput.value = "21:35";
+        convertBrtToUtc("21:35");
+      });
+      copyUtcBtn.addEventListener("click", () => {
+        navigator.clipboard?.writeText(utcOutput.textContent);
+        const label = copyUtcBtn.querySelector("span:last-child");
+        label.textContent = "Copied";
+        setTimeout(() => (label.textContent = "Copy UTC"), 1200);
+      });
+
+      // Step 0 Missing Info Builder
+      const checkboxes = document.querySelectorAll(".step0-cb");
+      const previewEl = document.getElementById("step0-preview");
+      const copyReplyBtn = document.getElementById("copy-reply-btn");
+
+      function updateStep0Preview() {
+        const selected = Array.from(checkboxes)
+          .filter((cb) => cb.checked)
+          .map((cb) => cb.getAttribute("data-label"));
+        if (selected.length === 0) {
+          previewEl.textContent = "Select at least one missing item above to generate a first reply.";
+          return;
+        }
+        const formatted =
+          selected.length === 1
+            ? selected[0]
+            : selected.slice(0, -1).join(", ") + ", and the exact " + selected[selected.length - 1];
+        previewEl.textContent = `Hello, could you please share the ${formatted} so we can investigate this further?`;
+      }
+
+      checkboxes.forEach((cb) => cb.addEventListener("change", updateStep0Preview));
+      copyReplyBtn.addEventListener("click", () => {
+        navigator.clipboard?.writeText(previewEl.textContent);
+        const label = copyReplyBtn.querySelector("span:last-child");
+        label.textContent = "Copied";
+        setTimeout(() => (label.textContent = "Copy First Reply"), 1200);
+      });
+
+      // Evolution 5k Check
+      const evoInput = document.getElementById("evo-netwin");
+      const evoStatus = document.getElementById("evo-status");
+      evoInput.addEventListener("input", () => {
+        const num = parseFloat(evoInput.value.replace(/[^0-9.]/g, ""));
+        if (isNaN(num)) return;
+        if (num >= 5000) {
+          evoStatus.textContent = "Above 5,000 threshold — Escalate to Evolution Risk";
+          evoStatus.className = "flex-1 px-2.5 py-1.5 rounded-lg bg-amber-caution/10 border border-amber-caution/40 font-body-md text-body-md text-amber-caution truncate";
+        } else {
+          evoStatus.textContent = "Below 5,000 threshold — Do not escalate to Evolution Risk";
+          evoStatus.className = "flex-1 px-2.5 py-1.5 rounded-lg bg-raised-control border border-hairline-border font-body-md text-body-md text-signal-emerald truncate";
+        }
+      });
+    })();
+  </script>
+</body></html>

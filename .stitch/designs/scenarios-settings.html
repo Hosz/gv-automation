@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Scenarios &amp; Settings — GV Support Desk</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-lowest": "#0c0e12",
+            "surface": "#111317",
+            "primary-fixed-dim": "#4edea3",
+            "on-primary-fixed": "#002113",
+            "on-secondary-fixed-variant": "#434751",
+            "sky-escalation": "#3B82F6",
+            "steel-hint-ink": "#646C7E",
+            "off-white-ink": "#EDEFF4",
+            "secondary-container": "#434751",
+            "raised-control": "#1E222B",
+            "on-secondary-container": "#b2b5c1",
+            "secondary-fixed-dim": "#c3c6d2",
+            "inverse-on-surface": "#2f3035",
+            "secondary": "#c3c6d2",
+            "slate-panel": "#161920",
+            "error-container": "#93000a",
+            "inverse-surface": "#e2e2e8",
+            "on-surface-variant": "#bbcabf",
+            "on-primary": "#003824",
+            "primary": "#4edea3",
+            "signal-emerald": "#10B981",
+            "on-tertiary-container": "#711419",
+            "surface-container-low": "#1a1c20",
+            "surface-bright": "#37393e",
+            "background": "#111317",
+            "obsidian-canvas": "#0F1115",
+            "secondary-fixed": "#dfe2ef",
+            "on-secondary-fixed": "#181c24",
+            "surface-container-high": "#282a2e",
+            "tertiary-fixed": "#ffdad7",
+            "on-surface": "#e2e2e8",
+            "signal-emerald-hover": "#0EA572",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-fixed-variant": "#842225",
+            "on-tertiary": "#650911",
+            "on-secondary": "#2c303a",
+            "on-primary-fixed-variant": "#005236",
+            "on-primary-container": "#00422b",
+            "crimson-guard": "#E05A5A",
+            "outline": "#86948a",
+            "tertiary-container": "#fc7c78",
+            "tertiary-fixed-dim": "#ffb3af",
+            "surface-container": "#1e2024",
+            "hairline-border": "#272C37",
+            "surface-tint": "#4edea3",
+            "inverse-primary": "#006c49",
+            "surface-variant": "#333539",
+            "error": "#ffb4ab",
+            "surface-container-highest": "#333539",
+            "primary-container": "#10b981",
+            "on-tertiary-fixed": "#410005",
+            "outline-variant": "#3c4a42",
+            "amber-caution": "#E5A93C",
+            "on-error": "#690005",
+            "muted-slate-ink": "#939BAE",
+            "primary-fixed": "#6ffbbe",
+            "surface-dim": "#111317",
+            "tertiary": "#ffb3af",
+            "on-background": "#e2e2e8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "12px",
+            "space-sm": "8px",
+            "space-xl": "24px",
+            "margin": "16px",
+            "space-lg": "16px",
+            "space-xs": "4px",
+            "space-md": "12px"
+          },
+          "fontFamily": {
+            "mono-data": [
+              "JetBrains Mono"
+            ],
+            "body-md-medium": [
+              "Geist"
+            ],
+            "label-sm": [
+              "Geist"
+            ],
+            "headline-md": [
+              "Geist"
+            ],
+            "headline-lg": [
+              "Geist"
+            ],
+            "body-md": [
+              "Geist"
+            ]
+          },
+          "fontSize": {
+            "mono-data": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "500"
+              }
+            ],
+            "body-md-medium": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "500"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.06em",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0F1115;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272C37;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #333539;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-canvas text-off-white-ink font-body-md text-body-md antialiased selection:bg-signal-emerald selection:text-on-primary">
+<aside class="fixed top-0 left-0 h-screen w-60 flex flex-col justify-between p-space-md z-40 bg-slate-panel dark:bg-slate-panel border-r border-hairline-border dark:border-hairline-border">
+<div class="flex flex-col gap-space-lg">
+<div class="flex items-center gap-space-sm px-space-sm pt-space-xs">
+<div class="w-7 h-7 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-signal-emerald">support_agent</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-md text-headline-md text-off-white-ink dark:text-off-white-ink truncate">GV Support Desk</span>
+<span class="font-label-sm text-label-sm text-muted-slate-ink truncate">NOC &amp; L1 Support</span>
+</div>
+</div>
+<nav aria-label="Main Navigation" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-3 py-2 pl-3 pr-2 rounded-lg text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="material-symbols-outlined" data-icon="bolt">bolt</span>
+<span>Quick Case</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-2 rounded-lg text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span>Triage &amp; Guides</span>
+</a>
+<a class="flex items-center justify-between py-2 pl-3 pr-2 rounded-lg text-muted-slate-ink dark:text-muted-slate-ink font-body-md text-body-md hover:bg-raised-control dark:hover:bg-raised-control hover:text-off-white-ink dark:hover:text-off-white-ink transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="inbox">inbox</span>
+<span>Shift Queue</span>
+</span>
+<span class="px-1.5 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-off-white-ink">3 open</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-2 text-signal-emerald dark:text-primary border-l-2 border-signal-emerald dark:border-primary font-body-md-medium text-body-md-medium bg-raised-control/40 transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" href="#">
+<span class="material-symbols-outlined" data-icon="tune">tune</span>
+<span>Scenarios &amp; Settings</span>
+</a>
+</nav>
+</div>
+<div class="flex flex-col gap-space-xs pt-space-md border-t border-hairline-border">
+<div class="flex items-center justify-between px-space-sm py-1.5 rounded-lg bg-obsidian-canvas border border-hairline-border">
+<span class="flex items-center gap-2 text-muted-slate-ink font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-steel-hint-ink" data-icon="schedule">schedule</span>
+<span>BRT / UTC</span>
+</span>
+<span class="font-mono-data text-mono-data text-off-white-ink" id="live-clock">21:42 / 00:42</span>
+</div>
+<button class="flex items-center justify-between w-full px-space-sm py-1.5 rounded-lg text-muted-slate-ink hover:bg-raised-control hover:text-off-white-ink transition-colors duration-150 font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-signal-emerald" id="shift-toggle" type="button">
+<span class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined" data-icon="swap_horiz">swap_horiz</span>
+<span class="truncate" id="shift-label">Shift: 19:00-03:00 | Other</span>
+</span>
+</button>
+<button class="flex items-center justify-between w-full px-space-sm py-1.5 rounded-lg text-muted-slate-ink hover:bg-raised-control hover:text-off-white-ink transition-colors duration-150 font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-signal-emerald" id="theme-toggle" type="button">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined" data-icon="dark_mode">dark_mode</span>
+<span>Theme Toggle</span>
+</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">Dark</span>
+</button>
+</div>
+</aside>
+<main class="ml-60 min-h-screen flex flex-col bg-obsidian-canvas">
+<header class="bg-slate-panel border-b border-hairline-border px-space-xl pt-space-lg">
+<div class="flex items-center justify-between pb-space-md">
+<div class="flex items-center gap-space-md">
+<h1 class="font-headline-lg text-headline-lg text-off-white-ink">Scenarios &amp; Settings</h1>
+<span class="px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-muted-slate-ink">v1.4.2</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium hover:bg-surface-container-high transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" type="button">
+<span class="material-symbols-outlined text-muted-slate-ink" data-icon="upload_file">upload_file</span>
+<span>Import JSON</span>
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium hover:bg-surface-container-high transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" type="button">
+<span class="material-symbols-outlined text-muted-slate-ink" data-icon="download">download</span>
+<span>Export Backup</span>
+</button>
+</div>
+</div>
+<div class="flex items-center gap-space-xl" role="tablist">
+<button aria-selected="true" class="pb-space-sm border-b-2 border-signal-emerald text-off-white-ink font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none" role="tab" type="button">
+          Scenario Library (21)
+        </button>
+<button aria-selected="false" class="pb-space-sm border-b-2 border-transparent text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors duration-150 focus:outline-none" role="tab" type="button">
+          Operators &amp; Providers
+        </button>
+<button aria-selected="false" class="pb-space-sm border-b-2 border-transparent text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors duration-150 focus:outline-none" role="tab" type="button">
+          Profile &amp; Clipboard
+        </button>
+<button aria-selected="false" class="pb-space-sm border-b-2 border-transparent text-muted-slate-ink hover:text-off-white-ink font-body-md text-body-md transition-colors duration-150 focus:outline-none" role="tab" type="button">
+          AI Connector (v2 Ready)
+        </button>
+</div>
+</header>
+<div class="flex-1 flex min-h-0">
+<section class="w-1/3 min-w-[300px] border-r border-hairline-border bg-slate-panel flex flex-col">
+<div class="p-space-md border-b border-hairline-border flex items-center gap-space-sm">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-steel-hint-ink" data-icon="search">search</span>
+<input class="w-full pl-8 pr-space-sm py-1.5 rounded-lg bg-obsidian-canvas border border-hairline-border text-off-white-ink placeholder-steel-hint-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="scenario-filter" placeholder="Filter scenarios..." type="text"/>
+</div>
+<button class="flex items-center gap-1 px-space-md py-1.5 rounded-lg bg-signal-emerald hover:bg-signal-emerald-hover text-on-primary font-body-md-medium text-body-md-medium transition-colors duration-150 shrink-0 focus:outline-none focus:ring-1 focus:ring-primary" type="button">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+<span>New</span>
+</button>
+</div>
+<div class="flex-1 overflow-y-auto divide-y divide-hairline-border" id="scenario-list">
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-signal-emerald bg-raised-control cursor-pointer transition-colors duration-150" data-scenario-id="1">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Evolution Legitimacy — Below 5,000 Threshold</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-amber-caution">Fraud</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: EVO-LEG-01</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="2">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Open / Unclosed Round (Timeout + ISF)</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-sky-escalation">Round</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: RND-OPN-02</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-steel-hint-ink hover:text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="3">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Round Details &amp; Hand History Delivery</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-sky-escalation">Round</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: RND-HIS-03</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-steel-hint-ink hover:text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="4">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Game Launch — Session Init / Auth Snag</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-signal-emerald">Launch</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: LCH-ATH-04</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="5">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Game Launch — Game Unavailable</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-signal-emerald">Launch</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: LCH-UNV-05</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-steel-hint-ink hover:text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="6">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Opposite Betting — Excluded Games</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-amber-caution">Fraud</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: FRD-OPP-06</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-steel-hint-ink hover:text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="7">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Multi-Wager Balance Discrepancy</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-sky-escalation">Round</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: RND-BAL-07</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-steel-hint-ink hover:text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+<div class="scenario-row group flex items-start justify-between gap-space-sm p-space-md border-l-2 border-transparent hover:bg-raised-control/50 cursor-pointer transition-colors duration-150" data-scenario-id="8">
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-body-md-medium text-body-md-medium text-off-white-ink leading-snug">Whitelisting / Production IP Addresses</span>
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-border font-label-sm text-label-sm text-muted-slate-ink">General</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">ID: GEN-WHT-08</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-steel-hint-ink hover:text-amber-caution hover:bg-obsidian-canvas" title="Star scenario" type="button">
+<span class="material-symbols-outlined" data-icon="star">star</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-off-white-ink hover:bg-obsidian-canvas transition-opacity" title="Duplicate" type="button">
+<span class="material-symbols-outlined" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded text-muted-slate-ink opacity-0 group-hover:opacity-100 hover:text-crimson-guard hover:bg-obsidian-canvas transition-opacity" title="Delete" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<section class="w-2/3 flex flex-col justify-between p-space-xl gap-space-lg overflow-y-auto">
+<div class="flex flex-col gap-space-lg">
+<div class="grid grid-cols-3 gap-gutter">
+<div class="col-span-2 flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="scenario-title">Scenario Title</label>
+<input class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="scenario-title" type="text" value="Evolution Legitimacy — Below 5,000 Threshold"/>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="scenario-category">Category</label>
+<select class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="scenario-category">
+<option selected="">Fraud / Legitimacy</option>
+<option>Round / Settlement</option>
+<option>Game Launch</option>
+<option>General / Ops</option>
+</select>
+</div>
+</div>
+<div class="grid grid-cols-3 gap-gutter">
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="default-state">Default Case State</label>
+<select class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="default-state">
+<option selected="">Closed</option>
+<option>Open</option>
+<option>Escalated</option>
+</select>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="default-actions">Default Actions Taken</label>
+<select class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="default-actions">
+<option selected="">Information only</option>
+<option>Escalated to Provider</option>
+<option>Manual Resolution</option>
+</select>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="default-escalated">Default Escalated To</label>
+<select class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="default-escalated">
+<option selected="">None</option>
+<option>Evolution Risk Team</option>
+<option>L2 NOC</option>
+</select>
+</div>
+</div>
+<div class="flex flex-col gap-space-md">
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="default-summary">Default Issue Summary</label>
+<input class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="default-summary" type="text" value="Round Legitimacy Check"/>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="default-reasoning">Default Reasoning</label>
+<input class="w-full px-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="default-reasoning" type="text" value="Player cumulative net win in last 30 days is under the 5,000 EUR/USD threshold required by Evolution Risk Team."/>
+</div>
+</div>
+<div class="flex flex-col gap-space-sm">
+<div class="flex flex-wrap items-center justify-between gap-space-sm">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="response-template">Standardized Response Template</label>
+<div class="flex flex-wrap items-center gap-1.5">
+<button class="token-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-primary hover:border-signal-emerald transition-colors" data-token="[Player ID]" type="button">+ [Player ID]</button>
+<button class="token-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-primary hover:border-signal-emerald transition-colors" data-token="[Round ID]" type="button">+ [Round ID]</button>
+<button class="token-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-primary hover:border-signal-emerald transition-colors" data-token="[Game]" type="button">+ [Game]</button>
+<button class="token-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-primary hover:border-signal-emerald transition-colors" data-token="[Time UTC]" type="button">+ [Time UTC]</button>
+<button class="token-chip px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-mono-data text-mono-data text-primary hover:border-signal-emerald transition-colors" data-token="[Amount]" type="button">+ [Amount]</button>
+</div>
+</div>
+<div class="rounded-xl bg-slate-panel border border-hairline-border overflow-hidden focus-within:border-signal-emerald focus-within:ring-1 focus-within:ring-signal-emerald">
+<textarea class="w-full p-space-md bg-transparent text-off-white-ink font-mono-data text-mono-data leading-relaxed border-0 focus:ring-0 resize-y" id="response-template" rows="5">Hello Team,
+
+We have reviewed the legitimacy check request for Player ID [Player ID]. Per Evolution Risk Team guidelines, formal escalation requires a 30-day cumulative net win of at least 5,000 EUR/USD. As the player's current net win is below this threshold, no escalation is required at this time.
+
+Best regards,
+GV Support Desk</textarea>
+</div>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-muted-slate-ink" for="runbook-tip">QA / Runbook Tip shown on selection</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-amber-caution" data-icon="info">info</span>
+<input class="w-full pl-9 pr-space-md py-2 rounded-lg bg-slate-panel border border-hairline-border text-off-white-ink font-body-md text-body-md focus:outline-none focus:border-signal-emerald focus:ring-1 focus:ring-signal-emerald" id="runbook-tip" type="text" value="Confirm 30-day cumulative net win is strictly under 5,000 EUR/USD before declining escalation."/>
+</div>
+</div>
+<div class="flex items-center justify-between pt-space-sm border-t border-hairline-border">
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium hover:bg-surface-container-high transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" type="button">
+<span class="material-symbols-outlined text-muted-slate-ink" data-icon="content_copy">content_copy</span>
+<span>Duplicate</span>
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-raised-control border border-hairline-border text-crimson-guard font-body-md-medium text-body-md-medium hover:bg-crimson-guard/10 transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-crimson-guard" type="button">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+<span>Delete</span>
+</button>
+</div>
+<button class="flex items-center gap-1.5 px-space-lg py-2 rounded-lg bg-signal-emerald hover:bg-signal-emerald-hover text-on-primary font-body-md-medium text-body-md-medium transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-primary" id="save-btn" type="button">
+<span class="material-symbols-outlined" data-icon="save">save</span>
+<span>Save Scenario Changes</span>
+</button>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-gutter pt-space-md border-t border-hairline-border">
+<div class="p-space-md rounded-xl bg-slate-panel border border-hairline-border flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-md text-headline-md text-off-white-ink">Profile &amp; Excel Clipboard</span>
+<span class="material-symbols-outlined text-muted-slate-ink" data-icon="content_paste">content_paste</span>
+</div>
+<div class="flex flex-col gap-1 font-body-md text-body-md text-muted-slate-ink">
+<div class="flex items-center justify-between">
+<span>Default Team Member</span>
+<span class="font-mono-data text-mono-data text-off-white-ink">L1-NOC-04</span>
+</div>
+<div class="flex items-center justify-between">
+<span>Default Shift</span>
+<span class="font-mono-data text-mono-data text-off-white-ink">19:00-03:00 / Other</span>
+</div>
+<div class="flex items-center justify-between">
+<span>Clipboard Format</span>
+<span class="font-mono-data text-mono-data text-primary">HTML Table + TSV (Excel Online Multi-line Safe)</span>
+</div>
+</div>
+</div>
+<div class="p-space-md rounded-xl bg-slate-panel border border-hairline-border flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-md text-headline-md text-off-white-ink">Future AI Integration (v2 Ready)</span>
+<span class="px-2 py-0.5 rounded bg-raised-control border border-hairline-border font-label-sm text-label-sm text-amber-caution">Planned / Disabled in v1</span>
+</div>
+<button class="px-space-md py-1 rounded-lg bg-raised-control border border-hairline-border text-off-white-ink font-body-md-medium text-body-md-medium hover:bg-surface-container-high transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-signal-emerald" type="button">
+                Configure
+              </button>
+</div>
+<p class="font-mono-data text-mono-data text-muted-slate-ink">
+              Provider Mode: CLI Subprocess (gemini / claude / ollama) or HTTP API
+            </p>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script>
+    function updateClock() {
+      const now = new Date();
+      const utcH = String(now.getUTCHours()).padStart(2, '0');
+      const utcM = String(now.getUTCMinutes()).padStart(2, '0');
+      const brtDate = new Date(now.getTime() - 3 * 3600 * 1000);
+      const brtH = String(brtDate.getUTCHours()).padStart(2, '0');
+      const brtM = String(brtDate.getUTCMinutes()).padStart(2, '0');
+      const el = document.getElementById('live-clock');
+      if (el) el.textContent = `${brtH}:${brtM} / ${utcH}:${utcM}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    document.querySelectorAll('.token-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const textarea = document.getElementById('response-template');
+        const token = chip.getAttribute('data-token');
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const val = textarea.value;
+        textarea.value = val.substring(0, start) + token + val.substring(end);
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = start + token.length;
+      });
+    });
+
+    const filterInput = document.getElementById('scenario-filter');
+    filterInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.scenario-row').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(q) ? 'flex' : 'none';
+      });
+    });
+
+    document.querySelectorAll('.scenario-row').forEach(row => {
+      row.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-row').forEach(r => {
+          r.classList.remove('border-signal-emerald', 'bg-raised-control');
+          r.classList.add('border-transparent');
+        });
+        row.classList.remove('border-transparent');
+        row.classList.add('border-signal-emerald', 'bg-raised-control');
+        const title = row.querySelector('span').textContent;
+        document.getElementById('scenario-title').value = title;
+      });
+    });
+  </script>
+</body></html>

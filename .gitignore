@@ -1,0 +1,41 @@
+# ── Personal / Company Confidential Files ──
+private/
+*.pdf
+*.csv
+*.xlsx
+*.xls
+
+# ── Local Runtime Data & Watch Folder ──
+data/
+sheet_sync/*
+!sheet_sync/README.txt
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ── Exported Backups & Secrets ──
+gv_shift_backup.csv
+gv_scenarios_backup.json
+.env
+.env.*
+*.key
+*.pem
+*secret*
+
+# ── Python & Tooling Artifacts ──
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+.DS_Store
+Thumbs.db
