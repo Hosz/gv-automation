@@ -1,7 +1,7 @@
 # GV Support Desk (`gv-automation`)
 
 **Desktop L1 / NOC Technical Support Cockpit & Excel Online Automation**  
-*Built with Python 3.12+, PySide6 (Qt 6), SQLite & openpyxl — engineered for Linux / Wayland.*
+*Built with Python 3.12+, PySide6 (Qt 6), SQLite & openpyxl — available for Linux (Wayland/X11) & Windows.*
 
 <p>
   <a href="#-português-br"><strong>🇧🇷 Português (BR)</strong></a> &nbsp;·&nbsp;
@@ -89,6 +89,9 @@ gv-automation/
 │       ├── main_window.py           # Shell lateral fixo, relógios ao vivo e atalhos
 │       ├── views/                   # 4 telas principais do workspace
 │       └── widgets/                 # Toast animado, GuardrailBanner, VariableBar, Dialogs
+├── packaging/                       # Spec PyInstaller cross-platform (Windows & Linux)
+├── scripts/install-linux.sh         # Instalador de menu desktop Linux (.desktop + ícones)
+├── .github/workflows/release.yml    # Pipeline automático de GitHub Releases (Windows + Linux)
 ├── sheet_sync/                      # Pasta monitorada (arquivos .xlsx/.csv ignorados no Git)
 ├── tests/                           # Testes unitários, sheet sync e smoke tests de UI
 ├── .stitch/                         # Design System (DESIGN.md) e telas de referência
@@ -98,7 +101,20 @@ gv-automation/
 
 ---
 
-### Instalação e Execução
+### Download (Releases Prontos — Windows & Linux)
+
+Baixe o executável pronto diretamente em **[GitHub Releases](https://github.com/Hosz/gv-automation/releases)** (sem precisar instalar Python):
+
+- **Windows (x64 — Portátil):** baixe `GV-Support-Desk-vX.Y.Z-windows-x64.exe` e dê duplo clique. Os dados locais ficam em `%LOCALAPPDATA%\GVSupportDesk\`.
+- **Linux (x64 — Standalone + Menu de Aplicativos):**
+  ```bash
+  tar -xzf GV-Support-Desk-vX.Y.Z-linux-x64.tar.gz
+  cd gv-support-desk-vX.Y.Z-linux-x64
+  ./install.sh
+  ```
+  O aplicativo aparece imediatamente no menu do sistema (KDE Kickoff / KRunner / GNOME) com o ícone oficial. Para remover depois: `./install.sh --uninstall`.
+
+### Instalação via Código-Fonte (Desenvolvimento)
 
 **Pré-requisitos:** Python **3.12+** e [`uv`](https://docs.astral.sh/uv/) instalados.
 
@@ -112,6 +128,9 @@ uv sync --extra dev
 
 # 3. Abrir o aplicativo desktop
 uv run gv-support
+
+# (Opcional) Instalar atalho no menu desktop do Linux usando a .venv local
+./scripts/install-linux.sh
 ```
 
 #### Executar os Testes
@@ -219,6 +238,9 @@ gv-automation/
 │       ├── main_window.py           # Fixed left navigation shell, live clocks, shortcuts
 │       ├── views/                   # 4 primary workspace views
 │       └── widgets/                 # Animated toast, GuardrailBanner, VariableBar, Dialogs
+├── packaging/                       # Cross-platform PyInstaller spec (Windows & Linux)
+├── scripts/install-linux.sh         # Linux desktop launcher installer (.desktop + icons)
+├── .github/workflows/release.yml    # Automated GitHub Releases workflow (Windows + Linux)
 ├── sheet_sync/                      # Read-only watch folder (.xlsx/.csv gitignored)
 ├── tests/                           # Unit, sheet sync, and headless UI smoke tests
 ├── .stitch/                         # Design System (DESIGN.md) and reference screens
@@ -228,7 +250,20 @@ gv-automation/
 
 ---
 
-### Setup & Usage
+### Download (Prebuilt Releases — Windows & Linux)
+
+Grab the latest prebuilt release from **[GitHub Releases](https://github.com/Hosz/gv-automation/releases)** (no Python required):
+
+- **Windows (x64 — Portable):** download `GV-Support-Desk-vX.Y.Z-windows-x64.exe` and double-click. User data is stored in `%LOCALAPPDATA%\GVSupportDesk\`.
+- **Linux (x64 — Standalone + Desktop Menu Installer):**
+  ```bash
+  tar -xzf GV-Support-Desk-vX.Y.Z-linux-x64.tar.gz
+  cd gv-support-desk-vX.Y.Z-linux-x64
+  ./install.sh
+  ```
+  **GV Support Desk** appears immediately in your desktop launcher (KDE Kickoff / KRunner / GNOME Overview). To uninstall: `./install.sh --uninstall`.
+
+### Setup from Source (Development)
 
 **Prerequisites:** Python **3.12+** and [`uv`](https://docs.astral.sh/uv/).
 
@@ -242,6 +277,9 @@ uv sync --extra dev
 
 # 3. Launch the desktop application
 uv run gv-support
+
+# (Optional) Install Linux desktop menu entry backed by the local .venv
+./scripts/install-linux.sh
 ```
 
 #### Run Tests

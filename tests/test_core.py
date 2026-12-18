@@ -695,4 +695,30 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
     db.close()
 
 
+def test_packaging_assets_and_windows_cli_detection() -> None:
+    from app.config import APP_VERSION, ASSETS_DIR
+    from app.services.ai.cli_provider import CLIAIProvider
+
+    assert APP_VERSION == "0.2.0"
+    for filename in (
+        "app-icon.svg",
+        "app-icon.png",
+        "app-icon.ico",
+        "check-dark.svg",
+        "check-light.svg",
+        "chevron-dark.svg",
+        "chevron-light.svg",
+        "chevron-accent-dark.svg",
+        "chevron-accent-light.svg",
+    ):
+        asset = ASSETS_DIR / filename
+        assert asset.is_file() and asset.stat().st_size > 0, f"Missing bundled asset: {filename}"
+
+    # Verify Windows .exe/.cmd agy detection works cross-platform
+    assert CLIAIProvider("agy.exe --model gemini-4-hydrogen-low").is_agy()
+    assert CLIAIProvider("agy.cmd").is_agy()
+    assert CLIAIProvider("/home/user/.local/bin/agy").is_agy()
+
+
+
 
