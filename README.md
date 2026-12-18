@@ -26,8 +26,9 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
   - Busca instantânea (`Ctrl+K`, `Enter` aplica o primeiro resultado), filtros por categoria e favoritos (*Starred*).
   - **Barra Dinâmica de Variáveis:** detecta automaticamente placeholders (`[Player ID]`, `[Round ID]`, `[Game]`, etc.) com indicador visual de preenchimento (`X/Y required` → `Y/Y filled`) e atualização em tempo real do *Issue Summary*, *Reasoning* e *Conclusion*.
   - **Construtor Dual-Timestamp (Coluna O):** monta automaticamente a linha do tempo em BRT (`Operator (HH:MM) > Team > Resolved / Provider / Internal (HH:MM)`) com botões `Now` e pills de estágio.
-- **Clipboard Excel Online Multi-linha Seguro (HTML Table + TSV):**
-  - Envia `text/html` (`mso-data-placement:same-cell` com `<br>`) + fallback `text/plain` (TSV RFC-4180) diretamente via `QClipboard` nativo no Wayland.
+- **Clipboard Excel Online Seguro (Preserva Formatação da Tabela):**
+  - Envia por padrão **TSV Valores Puros (`text/plain` RFC-4180, sem `text/html`)** diretamente via `QClipboard` nativo no Wayland — preserva **100% da formatação customizada** da planilha (bordas, cores de tabela, fontes, validações de dropdown e formatos de data/número) ao colar com `Ctrl+V` na célula `A`.
+  - Também oferece modo **TSV Single-Line** (achata quebras de linha caso o navegador divida células multilinha) e modo legado **HTML + TSV** em *Profile & Clipboard*.
   - Copia exatamente os blocos **`A–P`** (16 colunas obrigatórias), **`A–Z`** (com opcionais técnicos `Q–Z`) e **`AS–AZ`** (8 colunas de *Open-Case Follow-up*), **nunca atravessando a zona protegida de fórmulas/revisão (`AA–AR`)**.
 - **Guardrails de QA em Tempo Real:**
   - Detecta placeholders não preenchidos, campos obrigatórios vazios, caso envolvendo saldo/dinheiro sem escalação, incidente geral (`>= 3` operadores) sem escalação, regra de **5.000 EUR/USD em 30 dias** (Evolution), `Closed` com texto mencionando `waiting/pending`, vazamento de logs internos do provedor, promessas não confirmadas, insinuação de fraude e **tickets duplicados em aberto** na planilha sincronizada.
@@ -155,8 +156,9 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
   - Instant search (`Ctrl+K`, press `Enter` to apply the top match), category chips, and Starred favorites.
   - **Dynamic Variable Bar:** automatically extracts `[Placeholder]` tokens (`[Player ID]`, `[Round ID]`, `[Game]`, etc.) with live completion pills (`X/Y required` → `Y/Y filled`) and instant live rendering across *Issue Summary*, *Reasoning*, and *Conclusion*.
   - **Column O Dual-Timestamp Builder:** generates standardized BRT timelines (`Operator (HH:MM) > Team > Resolved / Provider / Internal (HH:MM)`) with one-click `Now` stamps and stage pills.
-- **Multi-line Safe Excel Online Clipboard (HTML Table + TSV):**
-  - Writes both `text/html` (`mso-data-placement:same-cell` using `<br>`) and `text/plain` (RFC-4180 TSV) natively via Qt `QClipboard` on Wayland.
+- **Formatting-Safe Excel Online Clipboard (Values-Only TSV):**
+  - Defaults to **plain-text RFC-4180 TSV (`text/plain` only, zero `text/html`)** via native Qt `QClipboard` on Wayland — preserves **100% of custom Excel table styles**, borders, fills, fonts, dropdown validations, and date/number formats when pasting into cell `A` with `Ctrl+V`.
+  - Also includes **TSV Single-Line** (flattens internal newlines if a browser splits multi-line plain-text cells) and legacy **HTML + TSV** modes under *Profile & Clipboard*.
   - Copies exact **`A–P`** (16 mandatory columns), **`A–Z`** (with optional `Q–Z` technical block), and **`AS–AZ`** (8 *Open-Case Follow-up* columns) while **never touching the protected formula/reviewer zone (`AA–AR`)**.
 - **Real-Time QA Guardrails:**
   - Flags unfilled placeholders, missing mandatory fields, un-escalated money/balance cases, un-escalated general incidents (`>= 3` operators), **Evolution 5,000 EUR/USD 30-day threshold** checks, `Closed` cases with `waiting/pending` notes, internal provider log leaks, unconfirmed promises, fraud wording, and **duplicate open tickets** found in the synced spreadsheet.

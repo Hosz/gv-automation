@@ -125,10 +125,32 @@ def test_excel_clipboard_columns_and_multiline_preservation() -> None:
     assert len(parsed[0]) == 16
     assert "\n\nThank you" in parsed[0][11]
 
-    # HTML must use same-cell <br> so Excel Online keeps newlines inside Column L
+    # Single-line TSV mode flattens internal cell newlines cleanly onto one row
+    tsv_flat = format_tsv_rows(main_ap, single_line=True)
+    assert "\n" not in tsv_flat
+    parsed_flat = list(csv.reader(io.StringIO(tsv_flat), delimiter="\t"))
+    assert len(parsed_flat) == 1
+    assert len(parsed_flat[0]) == 16
+    assert "Hello, Team, Thank you for reaching out. Best regards." == parsed_flat[0][11]
+
+    # Legacy HTML mode uses clean <td> with same-cell <br> and no forced text number-format override
     html_out = format_html_table(main_ap)
     assert 'mso-data-placement:same-cell;' in html_out
-    assert html_out.count("<td ") == 16
+    assert "mso-number-format" not in html_out
+    assert html_out.count("<td>") == 16
+
+    # Default copy_rows_to_clipboard(mode='tsv_only') must put ONLY plain text (no text/html) on clipboard
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtWidgets import QApplication
+
+    from app.services.clipboard_excel import copy_rows_to_clipboard
+
+    _app = QApplication.instance() or QApplication([])
+    copy_rows_to_clipboard(main_ap, mode="tsv_only")
+    md = QGuiApplication.clipboard().mimeData()
+    assert md.hasText()
+    assert not md.hasHtml()
 
 
 def test_template_engine_column_o_and_timezones() -> None:
