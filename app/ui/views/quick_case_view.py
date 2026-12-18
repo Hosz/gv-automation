@@ -361,7 +361,7 @@ class QuickCaseView(QWidget):
         self.ai_autofill_btn = QPushButton("AI Auto-Fill")
         self.ai_autofill_btn.setProperty("chip", True)
         self.ai_autofill_btn.setToolTip(
-            "Extract Ticket ID, Operator, IDs & Scenario from a raw Teams message using AI CLI (Ctrl+Shift+A)"
+            "Extract fields, scenario & draft from Teams text, analyst context, and/or screenshots (Ctrl+Shift+A)"
         )
         self.ai_autofill_btn.clicked.connect(self.open_ai_extract_dialog)
         top_hdr.addWidget(self.ai_autofill_btn)
@@ -1643,14 +1643,20 @@ class QuickCaseView(QWidget):
             self.apply_ai_extraction(
                 dlg.extracted_data,
                 apply_scenario=dlg.should_apply_scenario,
+                apply_context_texts=dlg.should_apply_context_texts,
             )
 
     def apply_ai_extraction(
-        self, data: dict[str, Any], *, apply_scenario: bool = True
+        self,
+        data: dict[str, Any],
+        *,
+        apply_scenario: bool = True,
+        apply_context_texts: bool = True,
     ) -> int:
-        """Populate Quick Case fields from structured AI extraction JSON."""
+        """Populate Quick Case fields from structured AI extraction JSON (text, context & prints)."""
         filled = 0
         scenario_applied = False
+        texts_updated = False
 
         sc_code = str(data.get("suggested_scenario_code", "") or "").strip()
         if apply_scenario and sc_code:
@@ -1673,12 +1679,44 @@ class QuickCaseView(QWidget):
             self.provider_combo.setCurrentText(provider)
             filled += 1
 
+        case_state = str(data.get("case_state", "") or "").strip()
+        if case_state in CASE_STATES:
+            self.case_state_combo.setCurrentText(case_state)
+            filled += 1
+
+        actions_taken = str(data.get("actions_taken", "") or "").strip()
+        if actions_taken in ACTIONS_TAKEN_OPTIONS:
+            self.actions_combo.setCurrentText(actions_taken)
+            filled += 1
+
+        escalated_to = str(data.get("escalated_to", "") or "").strip()
+        if escalated_to:
+            self.escalated_combo.setCurrentText(escalated_to)
+            filled += 1
+
+        where_sits = str(data.get("where_issue_sits", "") or "").strip()
+        if where_sits in WHERE_ISSUE_SITS_OPTIONS and where_sits:
+            self.where_sits_combo.setCurrentText(where_sits)
+            filled += 1
+
+        # Align Column O stage gently when context dictates Closed vs Escalated
+        if case_state == "Closed" and "Resolved" in self._stage_buttons:
+            self._stage_buttons["Resolved"].setChecked(True)
+        elif escalated_to:
+            low_esc = escalated_to.lower()
+            if "internal" in low_esc or any(n in low_esc for n in ("alex", "genimir", "pedro", "dev")):
+                if "Internal" in self._stage_buttons:
+                    self._stage_buttons["Internal"].setChecked(True)
+            elif "Provider" in self._stage_buttons:
+                self._stage_buttons["Provider"].setChecked(True)
+
         op_time = str(data.get("operator_msg_time", "") or "").strip()
         if re.match(r"^\d{1,2}:\d{2}$", op_time):
             self._column_o_manual_override = False
             self.op_time_input.setText(op_time.zfill(5))
-            self._rebuild_column_o()
             filled += 1
+        if not self._column_o_manual_override:
+            self._rebuild_column_o()
 
         var_updates = [
             ("Player ID", str(data.get("player_id", "") or "").strip()),
@@ -1704,10 +1742,33 @@ class QuickCaseView(QWidget):
             self.money_combo.setCurrentText(money_inv)
             filled += 1
 
+        next_action = str(data.get("next_action", "") or "").strip()
+        if next_action:
+            self.next_action_input.setText(next_action)
+            filled += 1
+
         issue_summary = str(data.get("issue_summary", "") or "").strip()
         if issue_summary and (not scenario_applied or not self.issue_summary_input.text().strip()):
             self.issue_summary_input.setText(issue_summary)
             filled += 1
+            texts_updated = True
+
+        if apply_context_texts:
+            reasoning = str(data.get("reasoning", "") or "").strip()
+            if reasoning:
+                self.reasoning_edit.setPlainText(reasoning)
+                filled += 1
+                texts_updated = True
+
+            conclusion_draft = str(data.get("conclusion_draft", "") or "").strip()
+            if conclusion_draft:
+                prev_conc = self.conclusion_edit.toPlainText().strip()
+                if prev_conc:
+                    self._pre_polish_conclusion = prev_conc
+                    self.ai_undo_polish_btn.show()
+                self.conclusion_edit.setPlainText(conclusion_draft)
+                filled += 1
+                texts_updated = True
 
         if filled > 0:
             self._is_dirty = True
@@ -1722,7 +1783,7 @@ class QuickCaseView(QWidget):
             )
             pulse_widget(self.mand_panel, "ok", self._theme, duration_ms=440, radius=8.0)
             pulse_widget(self.variable_bar, "ok", self._theme, duration_ms=440, radius=8.0)
-            if scenario_applied:
+            if scenario_applied or texts_updated:
                 pulse_widget(self.text_panel, "ok", self._theme, duration_ms=440, radius=8.0)
             sc_note = f" + scenario {sc_code}" if scenario_applied else ""
             self.toastRequested.emit(f"AI Auto-Fill populated {filled} field(s){sc_note}!", "ok")
