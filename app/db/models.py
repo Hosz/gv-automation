@@ -191,9 +191,9 @@ class AppSettings:
     clipboard_mode: str = "html_and_tsv"  # html_and_tsv | tsv_only
     include_optional_on_copy: bool = False
     sheet_watch_dir: str = ""
-    ai_enabled: bool = False
+    ai_enabled: bool = True
     ai_mode: str = "cli"  # cli | api
-    ai_cli_command: str = "gemini"
+    ai_cli_command: str = "agy --model gemini-4-hydrogen-low"
     ai_api_endpoint: str = ""
     ai_api_model: str = ""
 

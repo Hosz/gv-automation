@@ -1,16 +1,19 @@
-"""Abstract interface for future AI integrations (CLI or HTTP API)."""
+"""Abstract interface for AI integrations (CLI subprocess or HTTP API)."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
 class AIRequest:
-    task: str  # e.g. "polish_reply", "extract_ticket_fields", "suggest_scenario"
+    task: str  # e.g. "polish_reply", "extract_ticket_fields"
     user_input: str
     context: dict[str, str] = field(default_factory=dict)
+    system_prompt: str = ""
+    json_schema: dict[str, Any] | None = None
 
 
 @dataclass
@@ -18,6 +21,8 @@ class AIResponse:
     ok: bool
     text: str
     error: str = ""
+    structured_output: dict[str, Any] | None = None
+    duration_seconds: float | None = None
     raw_metadata: dict[str, str] = field(default_factory=dict)
 
 

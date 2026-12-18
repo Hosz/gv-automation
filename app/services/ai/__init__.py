@@ -1,7 +1,25 @@
-"""Pluggable AI provider architecture (v2 ready — CLI subprocess or HTTP API)."""
+"""AI integration layer (Antigravity `agy` CLI, generic CLIs, and HTTP API stub)."""
 
 from app.services.ai.api_provider import APIAIProvider
 from app.services.ai.base import AIProvider, AIRequest, AIResponse
-from app.services.ai.cli_provider import CLIAIProvider
+from app.services.ai.cli_provider import CLIAIProvider, DEFAULT_AGY_COMMAND
+from app.services.ai.tasks import (
+    TICKET_EXTRACTION_SCHEMA,
+    build_extract_ticket_request,
+    build_polish_reply_request,
+)
+from app.services.ai.worker import AIWorker, create_ai_provider
 
-__all__ = ["AIProvider", "AIRequest", "AIResponse", "CLIAIProvider", "APIAIProvider"]
+__all__ = [
+    "AIProvider",
+    "AIRequest",
+    "AIResponse",
+    "AIWorker",
+    "APIAIProvider",
+    "CLIAIProvider",
+    "DEFAULT_AGY_COMMAND",
+    "TICKET_EXTRACTION_SCHEMA",
+    "build_extract_ticket_request",
+    "build_polish_reply_request",
+    "create_ai_provider",
+]

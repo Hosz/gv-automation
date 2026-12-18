@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -494,6 +495,11 @@ class Database:
     def load_settings(self) -> AppSettings:
         rows = self.conn.execute("SELECT key, value FROM settings").fetchall()
         raw = {r["key"]: r["value"] for r in rows}
+        default_cli = "agy --model gemini-4-hydrogen-low"
+        stored_cli = raw.get("ai_cli_command", default_cli)
+        # Seamless upgrade for earlier DBs seeded with "gemini" when only `agy` is installed
+        if stored_cli == "gemini" and shutil.which("gemini") is None and shutil.which("agy") is not None:
+            stored_cli = default_cli
         return AppSettings(
             team_member=raw.get("team_member", "Murilo Santos"),
             default_shift=raw.get("default_shift", "19:00-03:00"),
@@ -501,9 +507,9 @@ class Database:
             clipboard_mode=raw.get("clipboard_mode", "html_and_tsv"),
             include_optional_on_copy=raw.get("include_optional_on_copy", "0") == "1",
             sheet_watch_dir=raw.get("sheet_watch_dir", str(DEFAULT_WATCH_DIR)),
-            ai_enabled=raw.get("ai_enabled", "0") == "1",
+            ai_enabled=raw.get("ai_enabled", "1") == "1",
             ai_mode=raw.get("ai_mode", "cli"),
-            ai_cli_command=raw.get("ai_cli_command", "gemini"),
+            ai_cli_command=stored_cli,
             ai_api_endpoint=raw.get("ai_api_endpoint", ""),
             ai_api_model=raw.get("ai_api_model", ""),
         )
