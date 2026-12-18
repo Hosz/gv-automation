@@ -42,8 +42,10 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
 - **Design Tátil & Feedback de Sistema (`GV Ops Dark` + `Light`):**
   - Tema escuro de baixa fadiga visual + alternância instantânea para tema claro.
   - Microinterações táteis nativas: pulso no clique, depressão física de botões, confirmação inline nos próprios botões (`Copied Excel A-P`, `Saved #ID`), destaque nos campos atualizados, toasts animados com barra de progresso e pausa no hover, relógios `BRT`/`UTC` clicáveis para copiar e transições suaves.
-- **Camada de IA Desacoplada (Pronta para v2):**
-  - Adaptadores prontos em `app/services/ai/` para integração futura via **CLI subprocess** (`gemini`, `claude`, `ollama`, etc.) ou **API HTTP**.
+- **Integração Nativa com Antigravity CLI (`agy`) e Subprocess CLIs:**
+  - **AI Auto-Fill (`Ctrl+Shift+A`):** cole uma mensagem bruta do operador no Microsoft Teams e o `agy` extrai via `--json-schema` os campos (`Ticket ID`, `Operator`, `Provider`, `Player ID`, `Round ID`, `Game`, `Amount EUR`, horário BRT, `Issue Summary`) e aplica automaticamente o cenário correspondente.
+  - **AI Polish + Undo:** revisa a resposta de `Conclusion` em inglês formal N1 respeitando estritamente os guardrails (preserva placeholders/IDs, nunca vaza logs internos nem promete prazos), com botão **Undo** instantâneo.
+  - Execução assíncrona em `QThread` (sem travar a UI) + presets rápidos em *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`).
 
 ---
 
@@ -52,6 +54,7 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
 | Atalho | Ação |
 |---|---|
 | `Ctrl+K` | Focar busca instantânea de cenários no **Quick Case** (`Enter` aplica o 1º item) |
+| `Ctrl+Shift+A` | Abrir **AI Auto-Fill** para extrair campos/cenário de uma mensagem do Teams |
 | `Ctrl+Enter` | Copiar linha formatada para o Excel Online (`A–P` ou `A–Z`) |
 | `Ctrl+Shift+Enter` | Copiar bloco *Open-Case Follow-up* (`AS–AZ`) |
 | `Ctrl+S` | Salvar / atualizar caso na **Shift Queue** |
@@ -168,8 +171,10 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
 - **Tactile Interaction Design & System Feedback (`GV Ops Dark` + `Light`):**
   - Low-fatigue dark cockpit theme with instant Light mode toggle.
   - Native tactile microinteractions: click-point pulses, mechanical keycap press depth, inline button confirmations (`Copied Excel A-P`, `Saved #ID`), subtle field-update highlights, hover-pausable animated toasts with countdown bars, click-to-copy live `BRT`/`UTC` clocks, and smooth collapsible/view transitions.
-- **Decoupled AI Layer (v2 Ready):**
-  - Pre-wired adapter interfaces in `app/services/ai/` for future **CLI subprocess** (`gemini`, `claude`, `ollama`) or **HTTP API** providers.
+- **Native Antigravity CLI (`agy`) & Subprocess AI Integration:**
+  - **AI Auto-Fill (`Ctrl+Shift+A`):** paste a raw Microsoft Teams operator message and `agy` extracts structured fields via `--json-schema` (`Ticket ID`, `Operator`, `Provider`, `Player ID`, `Round ID`, `Game`, `Amount EUR`, BRT timestamp, `Issue Summary`) and auto-applies the matching scenario.
+  - **AI Polish + Undo:** refines the `Conclusion` reply into crisp, guardrail-safe formal L1 English (preserving all `[Placeholders]` and IDs, never leaking provider logs or promising timelines) with 1-click **Undo**.
+  - Non-blocking background execution via `QThread` + one-click presets in *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`).
 
 ---
 
@@ -178,6 +183,7 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
 | Shortcut | Action |
 |---|---|
 | `Ctrl+K` | Focus instant scenario search in **Quick Case** (`Enter` applies the first match) |
+| `Ctrl+Shift+A` | Open **AI Auto-Fill** to extract fields & scenario from a Teams message |
 | `Ctrl+Enter` | Copy formatted Excel Online row (`A–P` or `A–Z`) |
 | `Ctrl+Shift+Enter` | Copy *Open-Case Follow-up* block (`AS–AZ`) |
 | `Ctrl+S` | Save / update case in **Shift Queue** |
