@@ -19,10 +19,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.config import APP_NAME, APP_SUBTITLE, DEFAULT_WATCH_DIR
+from app.config import APP_NAME, APP_SUBTITLE, DEFAULT_WATCH_DIR, EXCEL_ONLINE_UI_ENABLED
 from app.db.database import Database
 from app.db.models import AppSettings, SheetCaseRow
+from app.services.ai.base import AIProvider
 from app.services.clipboard_excel import copy_plain_text
+from app.services.excel_graph import ExcelGraphService, GraphBackend
+from app.services.sheet_learning import sync_snapshot_to_knowledge_db
 from app.services.sheet_sync import SheetFolderWatcher, SheetSnapshot
 from app.services.template_engine import now_brt, now_utc
 from app.ui.icons import make_app_icon, make_app_icon_pixmap, make_icon
@@ -37,13 +40,19 @@ from app.ui.views.quick_case_view import QuickCaseView
 from app.ui.views.scenarios_settings_view import ScenariosSettingsView
 from app.ui.views.shift_queue_view import ShiftQueueView
 from app.ui.views.triage_guide_view import TriageGuideView
+from app.ui.widgets.ai_learn_dialog import AILearnDialog
 from app.ui.widgets.toast import ToastBanner
 
 
 class MainWindow(QMainWindow):
     """GV Support Desk main desktop shell matching Stitch 'GV Ops Dark' layout."""
 
-    def __init__(self, db: Database) -> None:
+    def __init__(
+        self,
+        db: Database,
+        *,
+        graph_backend: GraphBackend | None = None,
+    ) -> None:
         super().__init__()
         self.db = db
         self.settings: AppSettings = self.db.load_settings()
@@ -51,12 +60,13 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} — {APP_SUBTITLE}")
         self.setWindowIcon(make_app_icon())
         self.resize(1340, 860)
-        self.setMinimumSize(900, 660)
+        self.setMinimumSize(800, 600)
 
         install_tactile_feedback()
         self._ui_ready = False
         self._last_open_cnt: int | None = None
         self._clock_pulse_on = True
+        self._ai_provider_override: AIProvider | None = None
 
         self._build_ui()
         self._setup_shortcuts()
@@ -72,6 +82,16 @@ class MainWindow(QMainWindow):
         self.sheet_watcher.snapshotUpdated.connect(self._on_sheet_snapshot_updated)
         self._on_sheet_snapshot_updated(self.sheet_watcher.snapshot)
         self._sheet_initial_loaded = True
+
+        # Microsoft Graph Read-Only Excel Online Live Sync service
+        self.excel_graph = ExcelGraphService(self.settings, backend=graph_backend, parent=self)
+        self.excel_graph.authStateChanged.connect(self._on_excel_auth_changed)
+        self.excel_graph.syncStarted.connect(self._on_excel_sync_started)
+        self.excel_graph.snapshotReady.connect(self._on_excel_snapshot_ready)
+        self.excel_graph.syncError.connect(self._on_excel_sync_error)
+        self._sync_excel_ui_state()
+        if EXCEL_ONLINE_UI_ENABLED and self.excel_graph.is_connected and self.excel_graph.is_configured():
+            QTimer.singleShot(400, lambda: self.excel_graph.sync_now(manual=False))
 
         self._clock_timer = QTimer(self)
         self._clock_timer.timeout.connect(self._update_clocks)
@@ -90,6 +110,7 @@ class MainWindow(QMainWindow):
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
         sidebar.setFixedWidth(204)
+        self.sidebar = sidebar
         sb_l = QVBoxLayout(sidebar)
         sb_l.setContentsMargins(10, 14, 10, 12)
         sb_l.setSpacing(6)
@@ -230,6 +251,7 @@ class MainWindow(QMainWindow):
 
         # ── Main Stacked Views ──
         self.stack = QStackedWidget()
+        self.stack.setMinimumWidth(0)
         self.quick_case_view = QuickCaseView(self.db, self.settings)
         self.triage_view = TriageGuideView(self.settings.theme)
         self.shift_queue_view = ShiftQueueView(self.db, self.settings)
@@ -252,11 +274,17 @@ class MainWindow(QMainWindow):
         self.shift_queue_view.loadSheetRowRequested.connect(self._load_sheet_row_into_quick_case)
         self.shift_queue_view.reloadSheetRequested.connect(self._reload_sheet_manual)
         self.shift_queue_view.syncClipboardRequested.connect(self._sync_sheet_from_clipboard)
+        self.shift_queue_view.excelSyncOrConnectRequested.connect(self._on_excel_quick_action)
+        self.shift_queue_view.aiLearnRequested.connect(self.open_ai_learn_dialog)
         self.shift_queue_view.queueChanged.connect(self._refresh_open_badge)
         self.shift_queue_view.toastRequested.connect(self.show_toast)
 
         self.scenarios_view.scenariosUpdated.connect(self.quick_case_view.reload_data)
         self.scenarios_view.settingsUpdated.connect(self._on_settings_updated)
+        self.scenarios_view.aiLearnRequested.connect(self.open_ai_learn_dialog)
+        self.scenarios_view.excelSignInRequested.connect(self._on_excel_sign_in_requested)
+        self.scenarios_view.excelSignOutRequested.connect(self._on_excel_sign_out_requested)
+        self.scenarios_view.excelSyncNowRequested.connect(self._on_excel_sync_now_requested)
         self.scenarios_view.toastRequested.connect(self.show_toast)
 
         # Floating Toast Overlay
@@ -266,6 +294,7 @@ class MainWindow(QMainWindow):
     def _setup_shortcuts(self) -> None:
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self._shortcut_search)
         QShortcut(QKeySequence("Ctrl+Shift+A"), self, activated=self._shortcut_ai_autofill)
+        QShortcut(QKeySequence("Ctrl+Shift+L"), self, activated=self.open_ai_learn_dialog)
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=self._shortcut_copy_excel)
         QShortcut(QKeySequence("Ctrl+Enter"), self, activated=self._shortcut_copy_excel)
         QShortcut(QKeySequence("Ctrl+Shift+Return"), self, activated=self._shortcut_copy_followup)
@@ -356,8 +385,8 @@ class MainWindow(QMainWindow):
                 f"No .xlsx or .csv file found inside {self.sheet_watcher.watch_dir}.", "warn"
             )
 
-    def _sync_sheet_from_clipboard(self, tsv_text: str) -> None:
-        snap = self.sheet_watcher.load_from_clipboard(tsv_text)
+    def _sync_sheet_from_clipboard(self, tsv_text: str, html_text: str = "") -> None:
+        snap = self.sheet_watcher.load_from_clipboard(tsv_text, html_text=html_text)
         if snap.error:
             self.show_toast(snap.error, "warn")
         else:
@@ -368,12 +397,165 @@ class MainWindow(QMainWindow):
     def _on_sheet_snapshot_updated(self, snapshot: SheetSnapshot) -> None:
         self.shift_queue_view.set_sheet_snapshot(snapshot)
         self.quick_case_view.set_sheet_snapshot(snapshot)
+        sync_info = sync_snapshot_to_knowledge_db(self.db, snapshot)
+        self.shift_queue_view.set_knowledge_badge(
+            sync_info.total_indexed, sync_info.unanalyzed_count
+        )
+        self.scenarios_view.refresh_knowledge_panel()
         self._refresh_open_badge()
         if self._sheet_initial_loaded and snapshot.rows and not snapshot.error:
-            self.show_toast(
-                f"Auto-synced {snapshot.source_label} ({len(snapshot.rows)} rows, {len(snapshot.open_rows())} open).",
-                "ok",
+            if sync_info.new_or_changed > 0 and self.settings.ai_notify_sheet_learning:
+                self.show_toast(
+                    f"Synced {snapshot.source_label} (+{sync_info.new_or_changed} new/updated) — press Ctrl+Shift+L for AI Learn.",
+                    "ok",
+                    duration_ms=4200,
+                )
+            else:
+                self.show_toast(
+                    f"Auto-synced {snapshot.source_label} ({len(snapshot.rows)} rows, {len(snapshot.open_rows())} open).",
+                    "ok",
+                )
+
+    def open_ai_learn_dialog(self) -> None:
+        src_label = (
+            self.sheet_watcher.snapshot.source_label
+            if hasattr(self, "sheet_watcher") and self.sheet_watcher.snapshot.source_label
+            else "Backlog Cases"
+        )
+        dlg = AILearnDialog(
+            self.db,
+            self.settings,
+            source_label=src_label,
+            theme=self.settings.theme,
+            provider_override=self._ai_provider_override or self.quick_case_view._ai_provider_override,
+            parent=self,
+        )
+        if dlg.exec() and dlg.applied_run is not None:
+            run = dlg.applied_run
+            self.quick_case_view.reload_data()
+            self.scenarios_view.reload()
+            self.shift_queue_view.set_knowledge_badge(
+                self.db.count_knowledge_cases(),
+                self.db.count_knowledge_cases(only_unanalyzed=True),
             )
+            parts: list[str] = []
+            if run.new_scenarios_applied:
+                parts.append(f"+{run.new_scenarios_applied} scenario(s)")
+            if run.updated_scenarios_applied:
+                parts.append(f"{run.updated_scenarios_applied} refined")
+            if run.rules_applied:
+                parts.append(f"+{run.rules_applied} QA rule(s)")
+            if run.lookups_applied:
+                parts.append(f"+{run.lookups_applied} lookup(s)")
+            summary = ", ".join(parts) if parts else "batch marked as learned"
+            self.show_toast(f"AI Sheet Learning saved permanently: {summary}.", "ok", duration_ms=4000)
+
+    # ── Excel Online (Microsoft Graph Read-Only Live Sync) ─────────────────
+
+    def _sync_excel_ui_state(self, status_text: str = "", kind: str = "info") -> None:
+        if not hasattr(self, "excel_graph"):
+            return
+        connected = self.excel_graph.is_connected
+        email = self.excel_graph.account_email
+        poll_sec = self.settings.excel_poll_interval_sec if self.excel_graph.is_polling else None
+        if not status_text:
+            if connected and self.excel_graph.is_configured():
+                poll_lbl = f"auto-polling every {self.settings.excel_poll_interval_sec}s" if self.settings.excel_poll_enabled else "manual sync only"
+                status_text = f"Connected as {email} ({poll_lbl})."
+                kind = "ok"
+            elif connected:
+                status_text = f"Signed in as {email}. Paste the Backlog Cases Excel Online URL below to start live sync."
+                kind = "warn"
+        self.scenarios_view.set_excel_connection_state(
+            connected, email, status_text=status_text, kind=kind
+        )
+        self.shift_queue_view.set_excel_live_state(
+            connected, email, polling_sec=poll_sec, syncing=False
+        )
+
+    def _on_excel_quick_action(self) -> None:
+        if not EXCEL_ONLINE_UI_ENABLED:
+            return
+        if self.excel_graph.is_connected and self.excel_graph.is_configured():
+            self.excel_graph.sync_now(manual=True)
+        else:
+            self.switch_page(3)
+            self.scenarios_view.open_excel_tab()
+            self.show_toast("Configure & sign in to Excel Online (Microsoft Graph) here.", "info")
+
+    def _on_excel_sign_in_requested(self) -> None:
+        self.scenarios_view.set_excel_connection_state(
+            self.excel_graph.is_connected,
+            self.excel_graph.account_email,
+            status_text="Opening Microsoft sign-in in your browser...",
+            kind="info",
+        )
+        self.excel_graph.sign_in_interactive()
+
+    def _on_excel_sign_out_requested(self) -> None:
+        self.excel_graph.sign_out()
+        self.settings.excel_account_email = ""
+        self.db.save_settings(self.settings)
+        self._sync_excel_ui_state("Signed out of Microsoft 365.", kind="info")
+        self.show_toast("Signed out of Microsoft 365.", "info")
+
+    def _on_excel_sync_now_requested(self) -> None:
+        self.excel_graph.sync_now(manual=True)
+
+    def _on_excel_auth_changed(self, connected: bool, account_email: str) -> None:
+        self.settings.excel_account_email = account_email if connected else ""
+        self.db.save_settings(self.settings)
+        self._sync_excel_ui_state()
+        if connected:
+            self.show_toast(f"Connected to Microsoft 365 as {account_email}!", "ok")
+
+    def _on_excel_sync_started(self, is_manual: bool) -> None:
+        self.scenarios_view.set_excel_syncing(True)
+        self.shift_queue_view.set_excel_live_state(
+            self.excel_graph.is_connected,
+            self.excel_graph.account_email,
+            syncing=True,
+        )
+        if is_manual:
+            self.scenarios_view.set_excel_connection_state(
+                self.excel_graph.is_connected,
+                self.excel_graph.account_email,
+                status_text="Pulling latest Backlog Cases rows from Excel Online (read-only)...",
+                kind="info",
+            )
+
+    def _on_excel_snapshot_ready(
+        self,
+        snapshot: SheetSnapshot,
+        content_changed: bool,
+        is_manual: bool,
+    ) -> None:
+        self.scenarios_view.set_excel_syncing(False)
+        poll_lbl = (
+            f"polling every {self.settings.excel_poll_interval_sec}s"
+            if self.excel_graph.is_polling
+            else "manual sync"
+        )
+        status_msg = (
+            f"Synced {snapshot.source_label} — {len(snapshot.rows)} row(s) "
+            f"({len(snapshot.open_rows())} open) at {snapshot.loaded_at} ({poll_lbl})."
+        )
+        self._sync_excel_ui_state(status_msg, kind="ok")
+
+        if content_changed or is_manual or not self.sheet_watcher.snapshot.rows:
+            self.sheet_watcher.snapshot = snapshot
+            self._on_sheet_snapshot_updated(snapshot)
+            if is_manual and not content_changed:
+                self.show_toast(
+                    f"Excel Online up to date: {len(snapshot.rows)} row(s) ({len(snapshot.open_rows())} open).",
+                    "ok",
+                )
+
+    def _on_excel_sync_error(self, message: str, is_manual: bool) -> None:
+        self.scenarios_view.set_excel_syncing(False)
+        self._sync_excel_ui_state(message, kind="error")
+        if is_manual:
+            self.show_toast(message, "error", duration_ms=5000)
 
     def _on_case_saved(self) -> None:
         self.shift_queue_view.reload()
@@ -441,8 +623,7 @@ class MainWindow(QMainWindow):
         self.db.save_settings(self.settings)
         self.quick_case_view.set_active_shift(shift)
         self.shift_queue_view.set_settings(self.settings)
-        self.scenarios_view.prof_shift.setCurrentText(shift)
-        self.scenarios_view.reload()
+        self.scenarios_view.sync_shift_from_sidebar(shift)
         self.show_toast(f"Active shift set to {shift}.", "ok")
 
     def _toggle_theme(self) -> None:
@@ -488,6 +669,14 @@ class MainWindow(QMainWindow):
         new_watch = Path(settings.sheet_watch_dir or str(DEFAULT_WATCH_DIR))
         if hasattr(self, "sheet_watcher") and new_watch != self.sheet_watcher.watch_dir:
             self.sheet_watcher.set_watch_dir(new_watch)
+        if hasattr(self, "excel_graph"):
+            self.excel_graph.update_settings(settings)
+            self._sync_excel_ui_state()
+
+    def closeEvent(self, event) -> None:  # type: ignore[override]
+        if hasattr(self, "excel_graph"):
+            self.excel_graph.shutdown()
+        super().closeEvent(event)
 
     def show_toast(self, message: str, kind: str = "ok", duration_ms: int = 2500) -> None:
         if self.stack.currentIndex() == 0 and self.quick_case_view.sticky_footer.isVisible():

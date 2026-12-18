@@ -25,10 +25,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.db.database import Database
 from app.db.models import AppSettings, Scenario
 from app.services.ai.base import AIProvider, AIResponse
 from app.services.ai.tasks import build_extract_ticket_request
 from app.services.ai.worker import AIWorker, create_ai_provider
+from app.services.sheet_learning import find_similar_knowledge_cases
 from app.ui.icons import make_icon
 from app.ui.motion import animate_fade_in, flash_button_confirm, pulse_widget, shake_widget
 from app.ui.theme import get_tokens
@@ -37,6 +39,7 @@ _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
 _DISPLAY_FIELDS: list[tuple[str, str]] = [
     ("ticket_id", "Ticket ID"),
+    ("case_date", "Case Date"),
     ("operator_name", "Operator"),
     ("provider", "Provider"),
     ("player_id", "Player ID"),
@@ -133,11 +136,13 @@ class AIExtractDialog(QDialog):
         operators: list[str],
         providers: list[str],
         *,
+        db: Database | None = None,
         theme: str = "dark",
         provider_override: AIProvider | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._db = db
         self._settings = settings
         self._scenarios = scenarios
         self._operators = operators
@@ -202,6 +207,21 @@ class AIExtractDialog(QDialog):
             "padding: 3px 8px; font-size: 11px; font-weight: 600;"
         )
         hdr.addWidget(self.backend_badge)
+        if self._db is not None and self._settings.ai_use_sheet_memory:
+            k_cnt = self._db.count_knowledge_cases()
+            r_cnt = len(self._db.list_learned_rules(active_only=True))
+            if k_cnt > 0 or r_cnt > 0:
+                mem_badge = QLabel(f"Memory: {k_cnt} cases · {r_cnt} rules")
+                mem_badge.setProperty("mono", True)
+                mem_badge.setToolTip(
+                    "Active Sheet Memory: similar approved Backlog Cases and learned QA rules are automatically injected into AI extraction."
+                )
+                mem_badge.setStyleSheet(
+                    f"background-color: {t['sky_bg']}; color: {t['sky']}; "
+                    f"border: 1px solid {t['sky_border']}; border-radius: 5px; "
+                    "padding: 3px 8px; font-size: 11px; font-weight: 600;"
+                )
+                hdr.addWidget(mem_badge)
         outer.addLayout(hdr)
 
         sub = QLabel(
@@ -656,6 +676,14 @@ class AIExtractDialog(QDialog):
             )
             return
 
+        similar_cases = []
+        learned_rules = []
+        if self._db is not None and self._settings.ai_use_sheet_memory:
+            query_blob = f"{raw_msg}\n{analyst_ctx}".strip()
+            if query_blob:
+                similar_cases = find_similar_knowledge_cases(self._db, query_blob, limit=3)
+            learned_rules = self._db.list_learned_rules(active_only=True)
+
         req = build_extract_ticket_request(
             raw_msg,
             scenarios=self._scenarios,
@@ -663,6 +691,8 @@ class AIExtractDialog(QDialog):
             providers=self._providers,
             analyst_context=analyst_ctx,
             image_paths=imgs,
+            similar_cases=similar_cases,
+            learned_rules=learned_rules,
         )
 
         self._extracted = None

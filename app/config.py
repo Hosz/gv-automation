@@ -8,7 +8,7 @@ from pathlib import Path
 
 APP_NAME = "GV Support Desk"
 APP_SUBTITLE = "NOC & L1 Support"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 
@@ -38,11 +38,15 @@ ASSETS_DIR = BASE_DIR / "app" / "ui" / "assets"
 _ENV_DATA_DIR = os.environ.get("GV_SUPPORT_DATA_DIR")
 DATA_DIR = Path(_ENV_DATA_DIR) if _ENV_DATA_DIR else _resolve_default_data_dir()
 DB_PATH = DATA_DIR / "gv_support.db"
+MSAL_CACHE_PATH = DATA_DIR / "msal_token_cache.bin"
 DEFAULT_WATCH_DIR = (
     DATA_DIR / "sheet_sync"
     if (IS_FROZEN or _ENV_DATA_DIR)
     else Path(__file__).resolve().parent.parent / "sheet_sync"
 )
+EXCEL_POLL_INTERVALS = [15, 30, 60, 120, 300]
+# Keep Microsoft Graph Excel Online implementation intact, hidden in UI until Entra ID consent is needed
+EXCEL_ONLINE_UI_ENABLED = False
 
 # Excel Backlog Cases constants (matching Backlog Cases - 0.csv)
 SHIFTS = ["19:00-03:00", "Other"]
@@ -62,14 +66,35 @@ ACTIONS_TAKEN_OPTIONS = [
 ESCALATED_TO_OPTIONS = [
     "",
     "Provider",
-    "Evolution",
     "Internal Team (Alex / Genimir / Pedro)",
-    "Genimir",
-    "Pedro",
-    "Alex",
-    "Development Team",
-    "Compliance (Svetlana)",
 ]
+
+
+def normalize_escalated_to(raw: str) -> str:
+    """Strictly normalize Escalated To to one of Excel's 2 valid dropdown options or blank."""
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return ""
+    if cleaned in ESCALATED_TO_OPTIONS:
+        return cleaned
+    low = cleaned.lower()
+    if any(
+        tok in low
+        for tok in (
+            "internal",
+            "alex",
+            "genimir",
+            "pedro",
+            "dev",
+            "compliance",
+            "svetlana",
+            "platform",
+            "backoffice",
+            "support team",
+        )
+    ):
+        return "Internal Team (Alex / Genimir / Pedro)"
+    return "Provider"
 
 RECORDED_OPTIONS = ["Yes", "No"]
 YES_NO_NA_OPTIONS = ["", "Yes", "No", "N/A"]

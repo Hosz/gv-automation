@@ -1,13 +1,15 @@
 [project]
 name = "gv-support-desk"
-version = "0.2.0"
+version = "0.3.0"
 description = "GV Support Desk — Desktop L1/NOC Technical Support & Excel Online Automation"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
 dependencies = [
     "PySide6>=6.8.0",
+    "msal>=1.40.0",
     "openpyxl>=3.1.0",
+    "requests>=2.34.2",
 ]
 
 [project.optional-dependencies]

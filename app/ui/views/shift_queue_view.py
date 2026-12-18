@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.config import DEFAULT_WATCH_DIR
+from app.config import DEFAULT_WATCH_DIR, EXCEL_ONLINE_UI_ENABLED
 from app.db.database import Database
 from app.db.models import AppSettings, CaseRecord, SheetCaseRow
 from app.services.clipboard_excel import (
@@ -52,6 +52,13 @@ from app.ui.motion import (
     set_button_base_text,
 )
 from app.ui.theme import get_tokens
+from app.ui.widgets.flow_layout import (
+    FlowLayout,
+    SplitFlowLayout,
+    make_flow_group,
+    make_inline_group,
+)
+from app.ui.widgets.ticket_detail_widget import TicketDetailDialog, TicketDetailPanel
 
 
 class ShiftQueueView(QWidget):
@@ -60,7 +67,9 @@ class ShiftQueueView(QWidget):
     editCaseRequested = Signal(int)
     loadSheetRowRequested = Signal(object)  # emits SheetCaseRow
     reloadSheetRequested = Signal()
-    syncClipboardRequested = Signal(str)
+    syncClipboardRequested = Signal(str, str)  # (tsv_text, html_text)
+    excelSyncOrConnectRequested = Signal()
+    aiLearnRequested = Signal()
     queueChanged = Signal()
     toastRequested = Signal(str, str)
 
@@ -74,12 +83,14 @@ class ShiftQueueView(QWidget):
         self._source_mode = "local"  # local | sheet
         self._filter_mode = "all_today"  # all_today | open | closed | history
         self._sheet_filter = "open"  # open | live | mine | alerts | all
-        self._composer_mode = "handover"  # handover | escalation
+        self._composer_mode = "handover"  # handover | escalation | details
         self._cases: list[CaseRecord] = []
         self._row_checks: list[tuple[QCheckBox, CaseRecord]] = []
         self._sheet_snapshot = SheetSnapshot()
         self._watch_dir: Path = Path(settings.sheet_watch_dir or str(DEFAULT_WATCH_DIR))
+        self._last_split_orient: Qt.Orientation | None = None
         self._ui_ready = False
+        self.setMinimumWidth(0)
 
         self._build_ui()
         self._apply_static_theme_styles()
@@ -91,21 +102,18 @@ class ShiftQueueView(QWidget):
         root.setContentsMargins(16, 14, 16, 14)
         root.setSpacing(10)
 
-        # Header Row with Source Mode Switcher (My Shift Queue | Live Sheet View Read-Only)
-        hdr = QHBoxLayout()
-        hdr.setSpacing(10)
+        # Header Row with Source Mode Switcher (title+shift left, source tabs right — wraps intact when narrow)
+        hdr = SplitFlowLayout(margin=0, h_spacing=12, v_spacing=6)
         title = QLabel("Shift Queue & Handover")
         title.setProperty("role", "pageTitle")
-        hdr.addWidget(title)
 
         self.shift_info_badge = QLabel(
             f"Shift: {current_shift_date_str()} ({self.settings.default_shift})"
         )
         self.shift_info_badge.setProperty("mono", True)
-        hdr.addWidget(self.shift_info_badge)
-        hdr.addStretch()
+        hdr_left = make_flow_group(title, self.shift_info_badge, h_spacing=8, v_spacing=4)
 
-        # Source toggle
+        # Source toggle (kept together as one segmented tab group)
         self._src_group = QButtonGroup(self)
         self._src_group.setExclusive(True)
         self.btn_src_local = QPushButton("My Local Queue")
@@ -121,92 +129,171 @@ class ShiftQueueView(QWidget):
 
         self._src_group.addButton(self.btn_src_local)
         self._src_group.addButton(self.btn_src_sheet)
-        hdr.addWidget(self.btn_src_local)
-        hdr.addWidget(self.btn_src_sheet)
+        hdr_right = make_flow_group(self.btn_src_local, self.btn_src_sheet, h_spacing=6, v_spacing=4)
+        hdr.addWidget(hdr_left)
+        hdr.addWidget(hdr_right)
         root.addLayout(hdr)
 
-        # Asymmetric Two-Pane Workspace (Left: Stacked Local/Sheet Tables | Right: Handover/Escalation)
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setHandleWidth(1)
-        root.addWidget(splitter, 1)
+        # Adaptive Two-Pane Workspace (Horizontal when wide, Vertical when compact split-screen)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setHandleWidth(4)
+        self.splitter.setChildrenCollapsible(False)
+        root.addWidget(self.splitter, 1)
 
         # ── Left Pane Stack ──
         self.left_stack = QStackedWidget()
+        self.left_stack.setMinimumWidth(0)
         self.left_stack.addWidget(self._build_local_queue_pane())
         self.left_stack.addWidget(self._build_sheet_view_pane())
-        splitter.addWidget(self.left_stack)
+        self.splitter.addWidget(self.left_stack)
 
-        # ── Right Pane: Live Handover & Escalation Composer ──
+        # ── Right Pane: Handover / Escalation Composer + Ticket Details Inspector ──
         right = QFrame()
         right.setProperty("panel", True)
+        right.setMinimumWidth(0)
         right_l = QVBoxLayout(right)
-        right_l.setContentsMargins(12, 12, 12, 12)
+        right_l.setContentsMargins(10, 10, 10, 10)
         right_l.setSpacing(8)
 
-        mode_row = QHBoxLayout()
-        mode_row.setSpacing(6)
+        mode_row = FlowLayout(margin=0, h_spacing=5, v_spacing=5, fill_single_row=True)
         self._comp_group = QButtonGroup(self)
         self._comp_group.setExclusive(True)
-        self.btn_handover_tab = QPushButton("Shift Handover (Template 4)")
+        self.btn_handover_tab = QPushButton("Handover")
         self.btn_handover_tab.setCheckable(True)
         self.btn_handover_tab.setChecked(True)
         self.btn_handover_tab.setProperty("chip", True)
+        self.btn_handover_tab.setToolTip("Shift Handover (Template 4)")
         self.btn_handover_tab.clicked.connect(lambda: self._set_composer_mode("handover"))
 
-        self.btn_esc_tab = QPushButton("Escalation (Template 3)")
+        self.btn_esc_tab = QPushButton("Escalation")
         self.btn_esc_tab.setCheckable(True)
         self.btn_esc_tab.setProperty("chip", True)
+        self.btn_esc_tab.setToolTip("Escalation (Template 3)")
         self.btn_esc_tab.clicked.connect(lambda: self._set_composer_mode("escalation"))
+
+        self.btn_details_tab = QPushButton("Ticket Details")
+        self.btn_details_tab.setCheckable(True)
+        self.btn_details_tab.setProperty("chip", True)
+        self.btn_details_tab.setToolTip("Complete details of the selected ticket")
+        self.btn_details_tab.clicked.connect(lambda: self._set_composer_mode("details"))
 
         self._comp_group.addButton(self.btn_handover_tab)
         self._comp_group.addButton(self.btn_esc_tab)
-        mode_row.addWidget(self.btn_handover_tab, 1)
-        mode_row.addWidget(self.btn_esc_tab, 1)
+        self._comp_group.addButton(self.btn_details_tab)
+        mode_row.addWidget(self.btn_handover_tab)
+        mode_row.addWidget(self.btn_esc_tab)
+        mode_row.addWidget(self.btn_details_tab)
         right_l.addLayout(mode_row)
 
+        self.right_stack = QStackedWidget()
+        self.right_stack.setMinimumWidth(0)
+
+        # Page 0: Handover & Escalation Composer
+        composer_page = QWidget()
+        composer_page.setProperty("transparent", True)
+        composer_page.setMinimumWidth(0)
+        cp_l = QVBoxLayout(composer_page)
+        cp_l.setContentsMargins(0, 0, 0, 0)
+        cp_l.setSpacing(8)
+
         self.include_sheet_in_handover_chk = QCheckBox(
-            "Include Open/Pending cases from Live Sheet in Handover"
+            "Include Open/Pending Live Sheet cases"
         )
         self.include_sheet_in_handover_chk.setChecked(True)
+        self.include_sheet_in_handover_chk.setMinimumWidth(0)
         self.include_sheet_in_handover_chk.toggled.connect(self.refresh_composer)
-        right_l.addWidget(self.include_sheet_in_handover_chk)
+        cp_l.addWidget(self.include_sheet_in_handover_chk)
 
         self.composer_hint = QLabel(
             "Auto-built from today's local shift cases + open cases in Live Sheet."
         )
         self.composer_hint.setProperty("role", "hint")
         self.composer_hint.setWordWrap(True)
-        right_l.addWidget(self.composer_hint)
+        self.composer_hint.setMinimumWidth(0)
+        cp_l.addWidget(self.composer_hint)
 
         self.composer_edit = QPlainTextEdit()
         self.composer_edit.setProperty("mono", True)
-        right_l.addWidget(self.composer_edit, 1)
+        self.composer_edit.setMinimumWidth(0)
+        cp_l.addWidget(self.composer_edit, 1)
 
-        comp_btns = QHBoxLayout()
-        comp_btns.setSpacing(8)
-        self.reset_composer_btn = QPushButton("Refresh Auto-Fill")
+        comp_btns = SplitFlowLayout(margin=0, h_spacing=8, v_spacing=6)
+        self.reset_composer_btn = QPushButton("Refresh")
+        self.reset_composer_btn.setMinimumHeight(32)
         self.reset_composer_btn.clicked.connect(self._on_refresh_composer_clicked)
         self.copy_composer_btn = QPushButton("Copy Handover for Teams")
         self.copy_composer_btn.setProperty("variant", "primary")
-        self.copy_composer_btn.setMinimumHeight(34)
+        self.copy_composer_btn.setMinimumHeight(32)
         self.copy_composer_btn.clicked.connect(self._copy_composer)
         comp_btns.addWidget(self.reset_composer_btn)
-        comp_btns.addWidget(self.copy_composer_btn, 1)
-        right_l.addLayout(comp_btns)
+        comp_btns.addWidget(self.copy_composer_btn)
+        cp_l.addLayout(comp_btns)
+        self.right_stack.addWidget(composer_page)
 
-        splitter.addWidget(right)
-        splitter.setSizes([790, 320])
+        # Page 1: Full Ticket Details Inspector
+        self.detail_panel = TicketDetailPanel(theme=self._theme, show_expand_btn=True, parent=self)
+        self.detail_panel.loadToQuickCaseRequested.connect(self._load_inspected_ticket)
+        self.detail_panel.copyExcelMainRequested.connect(self._copy_inspected_main)
+        self.detail_panel.copyExcelFollowupRequested.connect(self._copy_inspected_followup)
+        self.detail_panel.expandRequested.connect(self._open_inspected_dialog)
+        self.detail_panel.toastRequested.connect(self.toastRequested.emit)
+        self.right_stack.addWidget(self.detail_panel)
+
+        right_l.addWidget(self.right_stack, 1)
+
+        self.splitter.addWidget(right)
+        self.splitter.setSizes([760, 380])
+        self.splitter.splitterMoved.connect(lambda *_: self._update_table_column_modes())
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        if not hasattr(self, "splitter"):
+            return
+        w = self.width()
+        target = Qt.Orientation.Horizontal if w >= 940 else Qt.Orientation.Vertical
+        if target != self._last_split_orient:
+            self._last_split_orient = target
+            self.splitter.setOrientation(target)
+            if target == Qt.Orientation.Horizontal:
+                self.splitter.setSizes([int(w * 0.62), max(330, int(w * 0.38))])
+            else:
+                h = max(400, self.height())
+                self.splitter.setSizes([int(h * 0.54), int(h * 0.46)])
+        self._update_table_column_modes()
+
+    def _update_table_column_modes(self) -> None:
+        """Prevent 'Issue Summary' from crushing below readable width; fall back to clean horizontal scroll."""
+        if hasattr(self, "table"):
+            hh = self.table.horizontalHeader()
+            vw = self.table.viewport().width()
+            if vw >= 720:
+                if hh.sectionResizeMode(4) != QHeaderView.ResizeMode.Stretch:
+                    hh.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+            else:
+                if hh.sectionResizeMode(4) != QHeaderView.ResizeMode.Interactive:
+                    hh.setSectionResizeMode(4, QHeaderView.ResizeMode.Interactive)
+                    self.table.setColumnWidth(4, 180)
+        if hasattr(self, "sheet_table"):
+            sh = self.sheet_table.horizontalHeader()
+            svw = self.sheet_table.viewport().width()
+            if svw >= 660:
+                if sh.sectionResizeMode(4) != QHeaderView.ResizeMode.Stretch:
+                    sh.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+            else:
+                if sh.sectionResizeMode(4) != QHeaderView.ResizeMode.Interactive:
+                    sh.setSectionResizeMode(4, QHeaderView.ResizeMode.Interactive)
+                    self.sheet_table.setColumnWidth(4, 180)
 
     def _build_local_queue_pane(self) -> QWidget:
         panel = QFrame()
         panel.setProperty("panel", True)
+        panel.setMinimumWidth(0)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
 
-        # Filters + Search + Export
-        bar = QHBoxLayout()
-        bar.setSpacing(5)
+        # Responsive filter chips (FlowLayout) + Search & Export row
+        chips_bar = FlowLayout(margin=0, h_spacing=5, v_spacing=5)
         self._filter_group = QButtonGroup(self)
         self._filter_group.setExclusive(True)
         self._filter_btns: dict[str, QPushButton] = {}
@@ -224,24 +311,28 @@ class ShiftQueueView(QWidget):
             b.clicked.connect(lambda checked, k=key: self._set_filter(k))
             self._filter_group.addButton(b)
             self._filter_btns[key] = b
-            bar.addWidget(b)
+            chips_bar.addWidget(b)
+        layout.addLayout(chips_bar)
 
+        search_row = QHBoxLayout()
+        search_row.setSpacing(6)
         self.search_input = QLineEdit()
+        self.search_input.setMinimumWidth(0)
         self.search_input.setClearButtonEnabled(True)
         self.search_input.setPlaceholderText("Filter Ticket ID, Operator, Issue...")
         self.search_input.textChanged.connect(self._render_table)
-        bar.addWidget(self.search_input, 1)
+        search_row.addWidget(self.search_input, 1)
 
         export_btn = QPushButton("Export CSV")
         export_btn.clicked.connect(self._export_csv)
-        bar.addWidget(export_btn)
-        layout.addLayout(bar)
+        search_row.addWidget(export_btn)
+        layout.addLayout(search_row)
 
         tbl_hdr = QHBoxLayout()
         th_l = QLabel("MY SHIFT CASES (LOCAL SQLITE — COLS A-P & AS-AZ)")
         th_l.setProperty("role", "sectionLabel")
-        tbl_hdr.addWidget(th_l)
-        tbl_hdr.addStretch()
+        th_l.setMinimumWidth(0)
+        tbl_hdr.addWidget(th_l, 1)
         self.select_all_btn = QPushButton("Select All")
         self.select_all_btn.setProperty("chip", True)
         self.select_all_btn.clicked.connect(self._toggle_select_all)
@@ -249,6 +340,7 @@ class ShiftQueueView(QWidget):
         layout.addLayout(tbl_hdr)
 
         self.table = QTableWidget(0, 7)
+        self.table.setMinimumWidth(0)
         self.table.setHorizontalHeaderLabels(
             ["", "State", "Ticket ID", "Operator", "Issue Summary", "Timeline (Col O)", "Actions"]
         )
@@ -256,86 +348,115 @@ class ShiftQueueView(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.table.itemSelectionChanged.connect(self._on_row_selected)
+        self.table.cellClicked.connect(self._on_local_cell_clicked)
+        self.table.cellDoubleClicked.connect(self._on_local_cell_double_clicked)
 
         hh = self.table.horizontalHeader()
         hh.setMinimumSectionSize(28)
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(0, 34)
+        self.table.setColumnWidth(0, 32)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(1, 96)
+        self.table.setColumnWidth(1, 90)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
-        self.table.setColumnWidth(2, 114)
+        self.table.setColumnWidth(2, 108)
         hh.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)
-        self.table.setColumnWidth(3, 86)
+        self.table.setColumnWidth(3, 84)
         hh.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
         hh.setSectionResizeMode(5, QHeaderView.ResizeMode.Interactive)
-        self.table.setColumnWidth(5, 132)
+        self.table.setColumnWidth(5, 126)
         hh.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(6, 148)
+        self.table.setColumnWidth(6, 144)
         layout.addWidget(self.table, 1)
 
-        batch_row = QHBoxLayout()
-        batch_row.setSpacing(8)
+        batch_row = SplitFlowLayout(margin=0, h_spacing=8, v_spacing=6)
         self.selected_count_lbl = QLabel("0 row(s) selected")
         self.selected_count_lbl.setProperty("mono", True)
         self.selected_count_lbl.setProperty("role", "hint")
         batch_row.addWidget(self.selected_count_lbl)
-        batch_row.addStretch()
 
         self.batch_copy_main_btn = QPushButton("Copy Selected (A-P)")
         self.batch_copy_main_btn.clicked.connect(self._batch_copy_main)
         self.batch_copy_fu_btn = QPushButton("Copy Selected Follow-ups (AS-AZ)")
         self.batch_copy_fu_btn.setProperty("variant", "amber")
         self.batch_copy_fu_btn.clicked.connect(self._batch_copy_followup)
-        batch_row.addWidget(self.batch_copy_main_btn)
-        batch_row.addWidget(self.batch_copy_fu_btn)
+        batch_row.addWidget(
+            make_flow_group(self.batch_copy_main_btn, self.batch_copy_fu_btn, h_spacing=6, v_spacing=5)
+        )
         layout.addLayout(batch_row)
         return panel
 
     def _build_sheet_view_pane(self) -> QWidget:
         panel = QFrame()
         panel.setProperty("panel", True)
+        panel.setMinimumWidth(0)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
 
-        # Watch Folder Status Banner
+        # Watch Folder Status Banner (2-row responsive layout: full-width status line + wrapping FlowLayout actions)
         self.sheet_status_bar = QFrame()
         self.sheet_status_bar.setObjectName("ReminderStrip")
-        sb_l = QHBoxLayout(self.sheet_status_bar)
-        sb_l.setContentsMargins(10, 6, 10, 6)
-        sb_l.setSpacing(8)
+        self.sheet_status_bar.setMinimumWidth(0)
+        sb_outer = QVBoxLayout(self.sheet_status_bar)
+        sb_outer.setContentsMargins(10, 8, 10, 8)
+        sb_outer.setSpacing(7)
 
         self.sheet_status_lbl = QLabel("Watching sheet_sync/ — drop Backlog Cases .xlsx or .csv here")
         self.sheet_status_lbl.setProperty("mono", True)
         self.sheet_status_lbl.setStyleSheet("font-size: 11.5px; background: transparent;")
         self.sheet_status_lbl.setWordWrap(True)
-        sb_l.addWidget(self.sheet_status_lbl, 1)
+        self.sheet_status_lbl.setMinimumWidth(0)
+        sb_outer.addWidget(self.sheet_status_lbl)
 
-        self.open_dir_btn = QPushButton("Open Folder")
+        sb_actions = FlowLayout(margin=0, h_spacing=6, v_spacing=5)
+
+        self.open_dir_btn = QPushButton(" Open Folder")
         self.open_dir_btn.setProperty("chip", True)
+        self.open_dir_btn.setFixedHeight(28)
         self.open_dir_btn.setToolTip("Open the watched sheet_sync folder in your file manager")
         self.open_dir_btn.clicked.connect(self._open_watch_folder)
 
-        self.reload_sheet_btn = QPushButton("Reload")
+        self.reload_sheet_btn = QPushButton(" Reload")
         self.reload_sheet_btn.setProperty("chip", True)
+        self.reload_sheet_btn.setFixedHeight(28)
         self.reload_sheet_btn.clicked.connect(self._on_reload_sheet_clicked)
 
-        self.paste_sync_btn = QPushButton("Sync Clipboard")
+        self.paste_sync_btn = QPushButton(" Sync Clipboard")
         self.paste_sync_btn.setProperty("chip", True)
+        self.paste_sync_btn.setFixedHeight(28)
         self.paste_sync_btn.setToolTip("Parse rows copied directly (Ctrl+C) from Excel Online")
         self.paste_sync_btn.clicked.connect(self._trigger_clipboard_sync)
 
-        sb_l.addWidget(self.open_dir_btn)
-        sb_l.addWidget(self.reload_sheet_btn)
-        sb_l.addWidget(self.paste_sync_btn)
+        self.excel_live_btn = QPushButton(" Connect Excel")
+        self.excel_live_btn.setProperty("chip", True)
+        self.excel_live_btn.setFixedHeight(28)
+        self.excel_live_btn.setToolTip(
+            "Connect Microsoft 365 account for automatic read-only Excel Online live sync"
+        )
+        self.excel_live_btn.clicked.connect(self.excelSyncOrConnectRequested.emit)
+        self.excel_live_btn.setVisible(EXCEL_ONLINE_UI_ENABLED)
+
+        self.ai_learn_btn = QPushButton(" AI Learn")
+        self.ai_learn_btn.setProperty("variant", "primary")
+        self.ai_learn_btn.setFixedHeight(28)
+        self.ai_learn_btn.setStyleSheet("padding: 2px 11px; font-size: 12px;")
+        self.ai_learn_btn.setToolTip(
+            "Analyze synced Backlog Cases & reviewer notes with AI to suggest new scenarios, QA rules & lookups (Ctrl+Shift+L)"
+        )
+        self.ai_learn_btn.clicked.connect(self.aiLearnRequested.emit)
+
+        sb_actions.addWidget(self.open_dir_btn)
+        sb_actions.addWidget(self.reload_sheet_btn)
+        sb_actions.addWidget(self.paste_sync_btn)
+        sb_actions.addWidget(self.excel_live_btn)
+        sb_actions.addWidget(self.ai_learn_btn)
+        sb_outer.addLayout(sb_actions)
         layout.addWidget(self.sheet_status_bar)
 
-        # Sheet Filter Bar
-        fbar = QHBoxLayout()
-        fbar.setSpacing(5)
+        # Sheet Filter Chips (FlowLayout) + Search Bar
+        sh_chips = FlowLayout(margin=0, h_spacing=5, v_spacing=5)
         self._sh_filter_group = QButtonGroup(self)
         self._sh_filter_group.setExclusive(True)
         self._sh_filter_btns: dict[str, QPushButton] = {}
@@ -354,17 +475,19 @@ class ShiftQueueView(QWidget):
             b.clicked.connect(lambda checked, k=key: self._set_sheet_filter(k))
             self._sh_filter_group.addButton(b)
             self._sh_filter_btns[key] = b
-            fbar.addWidget(b)
+            sh_chips.addWidget(b)
+        layout.addLayout(sh_chips)
 
         self.sheet_search = QLineEdit()
+        self.sheet_search.setMinimumWidth(0)
         self.sheet_search.setClearButtonEnabled(True)
         self.sheet_search.setPlaceholderText("Search sheet history (Ticket, Operator, Member, Issue)...")
         self.sheet_search.textChanged.connect(self._render_sheet_table)
-        fbar.addWidget(self.sheet_search, 1)
-        layout.addLayout(fbar)
+        layout.addWidget(self.sheet_search)
 
         # Read-Only Sheet Table (7 balanced columns so Issue Summary always has room)
         self.sheet_table = QTableWidget(0, 7)
+        self.sheet_table.setMinimumWidth(0)
         self.sheet_table.setHorizontalHeaderLabels(
             ["Row", "State", "Ticket ID", "Operator", "Issue Summary", "Situation / Alert", "Load"]
         )
@@ -372,30 +495,33 @@ class ShiftQueueView(QWidget):
         self.sheet_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.sheet_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.sheet_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.sheet_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.sheet_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.sheet_table.itemSelectionChanged.connect(self._on_sheet_row_selected)
+        self.sheet_table.cellClicked.connect(self._on_sheet_cell_clicked)
+        self.sheet_table.cellDoubleClicked.connect(self._on_sheet_cell_double_clicked)
 
         sh = self.sheet_table.horizontalHeader()
         sh.setMinimumSectionSize(36)
         sh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        self.sheet_table.setColumnWidth(0, 48)
+        self.sheet_table.setColumnWidth(0, 52)
         sh.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        self.sheet_table.setColumnWidth(1, 96)
+        self.sheet_table.setColumnWidth(1, 88)
         sh.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
-        self.sheet_table.setColumnWidth(2, 118)
+        self.sheet_table.setColumnWidth(2, 104)
         sh.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)
-        self.sheet_table.setColumnWidth(3, 90)
+        self.sheet_table.setColumnWidth(3, 82)
         sh.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
         sh.setSectionResizeMode(5, QHeaderView.ResizeMode.Interactive)
-        self.sheet_table.setColumnWidth(5, 162)
+        self.sheet_table.setColumnWidth(5, 140)
         sh.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
-        self.sheet_table.setColumnWidth(6, 70)
+        self.sheet_table.setColumnWidth(6, 62)
         layout.addWidget(self.sheet_table, 1)
 
         footer_note = QLabel(
             "READ-ONLY MIRROR: Clicking 'Load' copies the row into Quick Case so you can draft an update or reply without altering the source file."
         )
         footer_note.setProperty("role", "hint")
+        footer_note.setWordWrap(True)
         layout.addWidget(footer_note)
         return panel
 
@@ -460,6 +586,47 @@ class ShiftQueueView(QWidget):
                 radius=6.0,
             )
 
+    def set_excel_live_state(
+        self,
+        connected: bool,
+        account_email: str = "",
+        *,
+        polling_sec: int | None = None,
+        syncing: bool = False,
+    ) -> None:
+        t = get_tokens(self._theme)
+        if syncing:
+            lbl = "Syncing Excel..."
+            tip = f"Pulling latest read-only rows from Excel Online ({account_email})..."
+            icon_col = t["accent"]
+        elif connected:
+            lbl = f"Excel Live ({polling_sec}s)" if polling_sec else "Sync Excel"
+            tip = (
+                f"Connected as {account_email}. Click to pull latest Backlog Cases rows from Excel Online right now."
+            )
+            icon_col = t["accent"]
+        else:
+            lbl = "Connect Excel"
+            tip = "Sign in to Microsoft 365 (read-only Graph API) for live Excel Online sync"
+            icon_col = t["muted"]
+        set_button_base_text(self.excel_live_btn, lbl)
+        set_button_base_icon(self.excel_live_btn, make_icon("cloud", icon_col, 13))
+        self.excel_live_btn.setText(lbl)
+        self.excel_live_btn.setToolTip(tip)
+        self.excel_live_btn.setEnabled(not syncing)
+        self.excel_live_btn.setVisible(EXCEL_ONLINE_UI_ENABLED)
+
+    def set_knowledge_badge(self, total_indexed: int, unanalyzed: int) -> None:
+        if unanalyzed > 0:
+            label = f" AI Learn ({unanalyzed} new)"
+        elif total_indexed > 0:
+            label = " AI Learn"
+        else:
+            label = " AI Learn"
+        set_button_base_text(self.ai_learn_btn, label)
+        self.ai_learn_btn.setText(label)
+        self.ai_learn_btn.setEnabled(total_indexed > 0)
+
     def _apply_static_theme_styles(self) -> None:
         t = get_tokens(self._theme)
         self.shift_info_badge.setStyleSheet(
@@ -468,10 +635,16 @@ class ShiftQueueView(QWidget):
         )
         set_button_base_icon(self.copy_composer_btn, make_icon("copy", t["accent_ink"], 14))
         set_button_base_icon(self.reset_composer_btn, make_icon("refresh", t["ink"], 13))
+        set_button_base_icon(self.open_dir_btn, make_icon("folder", t["muted"], 13))
+        set_button_base_icon(self.reload_sheet_btn, make_icon("refresh", t["muted"], 13))
+        set_button_base_icon(self.paste_sync_btn, make_icon("clipboard", t["muted"], 13))
+        set_button_base_icon(self.excel_live_btn, make_icon("cloud", t["muted"], 13))
+        set_button_base_icon(self.ai_learn_btn, make_icon("spark", t["accent_ink"], 13))
 
     def apply_theme(self, mode: str) -> None:
         self._theme = mode
         self._apply_static_theme_styles()
+        self.detail_panel.apply_theme(mode)
         self._render_table()
         self._render_sheet_table()
 
@@ -700,8 +873,10 @@ class ShiftQueueView(QWidget):
     def _trigger_clipboard_sync(self) -> None:
         cb = QGuiApplication.clipboard()
         text = cb.text() if cb is not None else ""
+        md = cb.mimeData() if cb is not None else None
+        html_text = md.html() if (md is not None and md.hasHtml()) else ""
         flash_button_confirm(self.paste_sync_btn, "Synced", kind="ok", duration_ms=1000, theme=self._theme)
-        self.syncClipboardRequested.emit(text)
+        self.syncClipboardRequested.emit(text, html_text)
 
     # ── Batch Selection & Local Actions ────────────────────────────────────
 
@@ -818,17 +993,28 @@ class ShiftQueueView(QWidget):
             f.write(csv_text)
         self.toastRequested.emit(f"Exported {len(cases)} case(s) to CSV.", "ok")
 
-    # ── Composer (Handover / Escalation) ──
+    # ── Composer (Handover / Escalation) & Ticket Details Inspector ──
 
     def _set_composer_mode(self, mode: str) -> None:
+        prev = self._composer_mode
         self._composer_mode = mode
+        if mode == "details":
+            self.btn_details_tab.setChecked(True)
+            self.right_stack.setCurrentIndex(1)
+            if self._ui_ready and prev != mode:
+                animate_fade_in(self.detail_panel, duration_ms=125, start_opacity=0.68)
+            return
+
+        self.right_stack.setCurrentIndex(0)
         if mode == "handover":
+            self.btn_handover_tab.setChecked(True)
             self.include_sheet_in_handover_chk.show()
             self.composer_hint.setText(
                 "Auto-built from today's local shift cases + open cases in Live Sheet."
             )
             set_button_base_text(self.copy_composer_btn, "Copy Handover for Teams")
         else:
+            self.btn_esc_tab.setChecked(True)
             self.include_sheet_in_handover_chk.hide()
             self.composer_hint.setText(
                 "Select any row (Local Queue or Live Sheet) to generate its Escalation block (Template 3)."
@@ -838,6 +1024,92 @@ class ShiftQueueView(QWidget):
         if self._ui_ready:
             pulse_widget(self.composer_edit, "info", self._theme, duration_ms=340, radius=6.0)
 
+    def _case_for_local_row(self, row: int) -> CaseRecord | None:
+        if row < 0:
+            return None
+        it = self.table.item(row, 2)
+        if it is None:
+            return None
+        cid = it.data(Qt.ItemDataRole.UserRole)
+        return next((c for c in self._cases if c.id == cid), None)
+
+    def _sheet_row_for_index(self, row: int) -> SheetCaseRow | None:
+        if row < 0:
+            return None
+        it = self.sheet_table.item(row, 0)
+        if it is None:
+            return None
+        sr = it.data(Qt.ItemDataRole.UserRole)
+        return sr if isinstance(sr, SheetCaseRow) else None
+
+    def _on_local_cell_clicked(self, row: int, col: int) -> None:
+        if col in (0, 6):
+            return
+        case = self._case_for_local_row(row)
+        if case is not None:
+            self.detail_panel.set_local_case(case)
+            self._set_composer_mode("details")
+
+    def _on_local_cell_double_clicked(self, row: int, col: int) -> None:
+        if col in (0, 6):
+            return
+        case = self._case_for_local_row(row)
+        if case is not None:
+            self.detail_panel.set_local_case(case)
+            self._open_inspected_dialog()
+
+    def _on_sheet_cell_clicked(self, row: int, col: int) -> None:
+        if col == 6:
+            return
+        sr = self._sheet_row_for_index(row)
+        if sr is not None:
+            self.detail_panel.set_sheet_row(sr)
+            self._set_composer_mode("details")
+
+    def _on_sheet_cell_double_clicked(self, row: int, col: int) -> None:
+        if col == 6:
+            return
+        sr = self._sheet_row_for_index(row)
+        if sr is not None:
+            self.detail_panel.set_sheet_row(sr)
+            self._open_inspected_dialog()
+
+    def _load_inspected_ticket(self) -> None:
+        if self.detail_panel.current_sheet_row is not None:
+            self.loadSheetRowRequested.emit(self.detail_panel.current_sheet_row)
+        elif self.detail_panel.current_case is not None and self.detail_panel.current_case.id is not None:
+            self.editCaseRequested.emit(self.detail_panel.current_case.id)
+
+    def _copy_inspected_main(self) -> None:
+        rec = self.detail_panel.current_case
+        if rec is not None:
+            self._copy_single_main(rec, self.detail_panel.btn_copy_ap)
+
+    def _copy_inspected_followup(self) -> None:
+        rec = self.detail_panel.current_case
+        if rec is not None and rec.is_open_live():
+            self._copy_single_fu(rec, self.detail_panel.btn_copy_fu)
+
+    def _open_inspected_dialog(self) -> None:
+        sr = self.detail_panel.current_sheet_row
+        rec = self.detail_panel.current_case
+        if sr is None and rec is None:
+            return
+        dlg = TicketDetailDialog(
+            case=None if sr is not None else rec,
+            sheet_row=sr,
+            theme=self._theme,
+            parent=self,
+        )
+        dlg.panel.toastRequested.connect(self.toastRequested.emit)
+        dlg.exec()
+        if dlg.requested_action == "load":
+            self._load_inspected_ticket()
+        elif dlg.requested_action == "copy_ap":
+            self._copy_inspected_main()
+        elif dlg.requested_action == "copy_fu":
+            self._copy_inspected_followup()
+
     def _on_refresh_composer_clicked(self) -> None:
         self.refresh_composer()
         flash_button_confirm(
@@ -846,14 +1118,26 @@ class ShiftQueueView(QWidget):
         pulse_widget(self.composer_edit, "ok", self._theme, duration_ms=380, radius=6.0)
 
     def _on_row_selected(self) -> None:
-        if self._composer_mode == "escalation" and self._source_mode == "local":
+        if self._source_mode != "local":
+            return
+        case = self._case_for_local_row(self.table.currentRow())
+        if case is not None:
+            self.detail_panel.set_local_case(case)
+        if self._composer_mode == "escalation":
             self.refresh_composer()
 
     def _on_sheet_row_selected(self) -> None:
-        if self._composer_mode == "escalation" and self._source_mode == "sheet":
+        if self._source_mode != "sheet":
+            return
+        sr = self._sheet_row_for_index(self.sheet_table.currentRow())
+        if sr is not None:
+            self.detail_panel.set_sheet_row(sr)
+        if self._composer_mode == "escalation":
             self.refresh_composer()
 
     def refresh_composer(self) -> None:
+        if self._composer_mode == "details":
+            return
         if self._composer_mode == "handover":
             today = current_shift_date_str()
             relevant: list[CaseRecord] = [

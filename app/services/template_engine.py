@@ -148,12 +148,14 @@ def convert_utc_to_brt(time_str: str, base_date: datetime | None = None) -> str:
 
 def build_step0_first_reply(missing_items: list[str], client_name: str = "Team") -> str:
     """Generate Onboarding Guide Template 1 requesting all checked missing details in one message."""
-    greeting = f"Hello, {client_name.strip() or 'Team'},"
+    greeting = f"Hello {client_name.strip() or 'Team'}!"
     if not missing_items:
         return (
-            f"{greeting}\n\n"
-            "Thank you for letting us know. I understand this affects your players, and I'm looking into it now. "
+            f"{greeting}\n"
+            "Thank you for reaching out.\n\n"
+            "I understand this affects your players, and I'm looking into it now. "
             "I'll update you as soon as I have findings.\n\n"
+            "Please let us know if you need any further assistance!\n"
             "Best regards."
         )
     if len(missing_items) == 1:
@@ -162,9 +164,10 @@ def build_step0_first_reply(missing_items: list[str], client_name: str = "Team")
         items_phrase = ", ".join(missing_items[:-1]) + f", and {missing_items[-1]}"
 
     return (
-        f"{greeting}\n\n"
-        "Thank you for letting us know. I understand this affects your players, and I'm looking into it now. "
-        f"To investigate quickly, could you please send me: {items_phrase}? "
-        "I'll update you as soon as I have findings.\n\n"
+        f"{greeting}\n"
+        "Thank you for reaching out.\n\n"
+        "I understand this affects your players, and I'm looking into it now. "
+        f"To investigate quickly, could you please send me: {items_phrase}?\n\n"
+        "Please let us know if you need any further assistance!\n"
         "Best regards."
     )

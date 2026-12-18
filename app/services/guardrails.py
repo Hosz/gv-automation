@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.config import ESCALATED_TO_OPTIONS
 from app.db.models import CaseRecord, SheetCaseRow
 from app.services.template_engine import extract_placeholders
 
@@ -104,6 +105,16 @@ def evaluate_case_guardrails(
                 "warning",
                 "MISSING_MANDATORY",
                 f"Missing mandatory fields: {', '.join(missing_core)}",
+            )
+        )
+
+    # 2b. Escalated to must strictly match Excel's 2 valid dropdown options (or blank)
+    if case.escalated_to.strip() and case.escalated_to.strip() not in ESCALATED_TO_OPTIONS:
+        alerts.append(
+            GuardrailAlert(
+                "error",
+                "INVALID_ESCALATED_TO",
+                "Escalated to must be blank, 'Provider', or 'Internal Team (Alex / Genimir / Pedro)' (never a specific provider name).",
             )
         )
 

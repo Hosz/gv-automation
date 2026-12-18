@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -16,6 +18,108 @@ from app.db.models import CaseRecord, SheetCaseRow
 _VALID_EXTS = {".xlsx", ".csv"}
 _IGNORED_PREFIXES = ("~$", ".")
 _IGNORED_SUFFIXES = (".part", ".crdownload", ".tmp", ".download")
+_URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_EXCEL_HYPERLINK_FORMULA_RE = re.compile(
+    r'^\s*=\s*HYPERLINK\s*\(\s*"(https?://[^"]+)"', re.IGNORECASE
+)
+_FALLBACK_COL_LABELS: dict[int, str] = {
+    4: "Ticket ID",
+    8: "Issue Summary",
+    10: "Reasoning",
+    11: "Conclusion",
+    14: "Situation (Col O)",
+    25: "Known Outcome",
+    42: "Reviewer Notes",
+    47: "Next Action",
+}
+
+
+def extract_urls_from_text(text: str) -> list[str]:
+    """Extract cleaned HTTP(S) URLs from arbitrary text in order of appearance."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for match in _URL_RE.finditer(text or ""):
+        url = match.group(0).rstrip(".,;:!?)]}>")
+        if url and url.lower().startswith(("http://", "https://")) and url not in seen:
+            seen.add(url)
+            out.append(url)
+    return out
+
+
+class _HtmlTableLinkParser(HTMLParser):
+    """Lightweight parser extracting per-cell text & all <a href='...'> URLs from Excel Online clipboard HTML."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.text_rows: list[list[str]] = []
+        self.link_rows: list[list[list[str]]] = []
+        self._in_tr = False
+        self._in_cell = False
+        self._cur_text_row: list[str] = []
+        self._cur_link_row: list[list[str]] = []
+        self._cur_text_parts: list[str] = []
+        self._cur_links: list[str] = []
+        self._cur_colspan = 1
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t == "tr":
+            self._in_tr = True
+            self._cur_text_row = []
+            self._cur_link_row = []
+        elif t in ("td", "th") and self._in_tr:
+            self._in_cell = True
+            self._cur_text_parts = []
+            self._cur_links = []
+            self._cur_colspan = 1
+            for k, v in attrs:
+                if k.lower() == "colspan" and v and v.isdigit():
+                    self._cur_colspan = max(1, min(60, int(v)))
+        elif t == "br" and self._in_cell:
+            self._cur_text_parts.append("\n")
+        elif t == "a" and self._in_cell:
+            for k, v in attrs:
+                if k.lower() == "href" and v and v.strip().lower().startswith(("http://", "https://")):
+                    href = v.strip()
+                    if href not in self._cur_links:
+                        self._cur_links.append(href)
+                    break
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell:
+            self._cur_text_parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("td", "th") and self._in_cell:
+            cell_txt = "".join(self._cur_text_parts).strip()
+            self._cur_text_row.append(cell_txt)
+            self._cur_link_row.append(list(self._cur_links))
+            for _ in range(self._cur_colspan - 1):
+                self._cur_text_row.append("")
+                self._cur_link_row.append([])
+            self._in_cell = False
+            self._cur_text_parts = []
+            self._cur_links = []
+            self._cur_colspan = 1
+        elif t == "tr" and self._in_tr:
+            if any(self._cur_text_row) or any(self._cur_link_row):
+                self.text_rows.append(self._cur_text_row)
+                self.link_rows.append(self._cur_link_row)
+            self._in_tr = False
+            self._cur_text_row = []
+            self._cur_link_row = []
+
+
+def _extract_html_table(html_text: str) -> tuple[list[list[str]], list[list[list[str]]]]:
+    if not html_text or "<tr" not in html_text.lower():
+        return [], []
+    parser = _HtmlTableLinkParser()
+    try:
+        parser.feed(html_text)
+    except Exception:
+        return [], []
+    return parser.text_rows, parser.link_rows
 
 
 @dataclass
@@ -25,6 +129,7 @@ class SheetSnapshot:
     loaded_at: str = ""
     rows: list[SheetCaseRow] = field(default_factory=list)
     error: str = ""
+    is_remote: bool = False
 
     def open_rows(self) -> list[SheetCaseRow]:
         return [
@@ -76,15 +181,26 @@ def _get_col(row: Sequence[str], col_map: dict[str, int], names: tuple[str, ...]
     return ""
 
 
-def _parse_matrix(matrix: Sequence[Sequence[str]], *, assume_no_header: bool = False) -> list[SheetCaseRow]:
+def _parse_matrix(
+    matrix: Sequence[Sequence[str]],
+    *,
+    assume_no_header: bool = False,
+    hyperlinks_matrix: Sequence[Sequence[Any]] | None = None,
+) -> list[SheetCaseRow]:
     if not matrix:
         return []
 
     if assume_no_header:
         header_idx, col_map = -1, {}
+        idx_to_label: dict[int, str] = {}
         start_idx = 0
     else:
         header_idx, col_map = _find_header_row(matrix)
+        idx_to_label = (
+            {i: matrix[header_idx][i].strip() for i in range(len(matrix[header_idx])) if matrix[header_idx][i].strip()}
+            if header_idx >= 0
+            else {}
+        )
         start_idx = header_idx + 1 if header_idx >= 0 else 0
 
     parsed: list[SheetCaseRow] = []
@@ -133,6 +249,9 @@ def _parse_matrix(matrix: Sequence[Sequence[str]], *, assume_no_header: bool = F
         row_check = _get_col(row, col_map, ("row check",), 26)
         reviewer_result = _get_col(row, col_map, ("result",), 40)
         first_failed = _get_col(row, col_map, ("first failed check",), 41)
+        reviewer_notes = _get_col(
+            row, col_map, ("reviewer notes (pattern)", "reviewer notes"), 42
+        )
 
         priority = _get_col(row, col_map, ("priority",), 44)
         escalate_now = _get_col(row, col_map, ("escalate now?",), 45)
@@ -181,6 +300,33 @@ def _parse_matrix(matrix: Sequence[Sequence[str]], *, assume_no_header: bool = F
             owner_next_step=owner or "Next shift",
             last_updated=last_upd,
         )
+        # Collect both native Excel cell hyperlinks and inline HTTP(S) URLs on this row
+        row_links: list[tuple[str, str]] = []
+        seen_urls: set[str] = set()
+        link_row = (
+            hyperlinks_matrix[r_idx]
+            if hyperlinks_matrix is not None and r_idx < len(hyperlinks_matrix)
+            else None
+        )
+        max_c = max(len(row), len(link_row) if link_row is not None else 0)
+        for c_idx in range(max_c):
+            raw_lbl = idx_to_label.get(c_idx) or _FALLBACK_COL_LABELS.get(c_idx) or f"Column {c_idx + 1}"
+            # Keep short readable label (strip verbose parenthetical hints)
+            short_lbl = raw_lbl.split("(")[0].strip() or raw_lbl
+            if link_row is not None and c_idx < len(link_row):
+                raw_href = link_row[c_idx]
+                href_list = raw_href if isinstance(raw_href, (list, tuple)) else ([raw_href] if raw_href else [])
+                for item_href in href_list:
+                    href = str(item_href or "").strip()
+                    if href.lower().startswith(("http://", "https://")) and href not in seen_urls:
+                        seen_urls.add(href)
+                        row_links.append((short_lbl, href))
+            if c_idx < len(row) and "http" in row[c_idx].lower():
+                for u in extract_urls_from_text(row[c_idx]):
+                    if u not in seen_urls:
+                        seen_urls.add(u)
+                        row_links.append((short_lbl, u))
+
         parsed.append(
             SheetCaseRow(
                 excel_row_number=r_idx + 1,
@@ -189,6 +335,8 @@ def _parse_matrix(matrix: Sequence[Sequence[str]], *, assume_no_header: bool = F
                 followup_check=fu_check,
                 reviewer_result=reviewer_result,
                 first_failed_check=first_failed,
+                reviewer_notes=reviewer_notes,
+                links=row_links,
             )
         )
 
@@ -206,11 +354,13 @@ def load_csv_file(path: Path) -> list[SheetCaseRow]:
 
 
 def load_xlsx_file(path: Path) -> list[SheetCaseRow]:
-    """Read a Backlog Cases .xlsx workbook in memory (zero file locks, 100% read-only)."""
+    """Read a Backlog Cases .xlsx workbook in memory (zero file locks, 100% read-only) including cell & formula hyperlinks."""
     import openpyxl
 
     raw_bytes = path.read_bytes()
-    wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), read_only=True, data_only=True)
+    # Load in memory with read_only=False so openpyxl exposes native cell.hyperlink targets
+    wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), read_only=False, data_only=True)
+    wb_formulas = None
     try:
         # Prefer worksheet containing 'case log' or 'backlog', or auto-detect header row
         target_ws = None
@@ -226,22 +376,60 @@ def load_xlsx_file(path: Path) -> list[SheetCaseRow]:
             if ws not in candidate_sheets:
                 candidate_sheets.append(ws)
 
+        chosen_ws_name = ""
         chosen_matrix: list[list[str]] = []
+        chosen_links: list[list[str]] = []
         for ws in candidate_sheets:
-            matrix = [
-                [_cell_str(cell) for cell in row]
-                for row in ws.iter_rows(values_only=True)
-            ]
+            matrix: list[list[str]] = []
+            links_grid: list[list[str]] = []
+            for row in ws.iter_rows(values_only=False):
+                matrix.append([_cell_str(cell.value) for cell in row])
+                row_hrefs: list[str] = []
+                for cell in row:
+                    hl = cell.hyperlink
+                    target = ""
+                    if hl is not None:
+                        target = str(getattr(hl, "target", "") or "").strip()
+                    row_hrefs.append(target)
+                links_grid.append(row_hrefs)
+
             hdr_idx, _ = _find_header_row(matrix)
             if hdr_idx >= 0:
+                chosen_ws_name = ws.title
                 chosen_matrix = matrix
+                chosen_links = links_grid
                 break
             if not chosen_matrix and matrix:
+                chosen_ws_name = ws.title
                 chosen_matrix = matrix
+                chosen_links = links_grid
 
-        return _parse_matrix(chosen_matrix)
+        # Also extract =HYPERLINK("https://...", "Label") formula URLs if present in the chosen sheet
+        if chosen_ws_name and chosen_links:
+            try:
+                wb_formulas = openpyxl.load_workbook(
+                    io.BytesIO(raw_bytes), read_only=True, data_only=False
+                )
+                if chosen_ws_name in wb_formulas.sheetnames:
+                    f_ws = wb_formulas[chosen_ws_name]
+                    for r_i, f_row in enumerate(f_ws.iter_rows(values_only=True)):
+                        if r_i >= len(chosen_links):
+                            break
+                        for c_i, f_val in enumerate(f_row):
+                            if c_i >= len(chosen_links[r_i]) or chosen_links[r_i][c_i]:
+                                continue
+                            if isinstance(f_val, str) and "hyperlink" in f_val.lower():
+                                m = _EXCEL_HYPERLINK_FORMULA_RE.match(f_val)
+                                if m:
+                                    chosen_links[r_i][c_i] = m.group(1).strip()
+            except Exception:
+                pass
+
+        return _parse_matrix(chosen_matrix, hyperlinks_matrix=chosen_links)
     finally:
         wb.close()
+        if wb_formulas is not None:
+            wb_formulas.close()
 
 
 def load_spreadsheet_file(path: Path) -> SheetSnapshot:
@@ -275,20 +463,35 @@ def load_spreadsheet_file(path: Path) -> SheetSnapshot:
         )
 
 
-def parse_clipboard_tsv(tsv_text: str) -> SheetSnapshot:
-    """Parse rows copied directly from Excel Online (Ctrl+C -> Quick Paste Sync)."""
+def parse_clipboard_tsv(tsv_text: str, *, html_text: str = "") -> SheetSnapshot:
+    """Parse rows copied directly from Excel Online (Ctrl+C -> Quick Paste Sync), preserving HTML links."""
     now_str = datetime.now().strftime("%H:%M:%S")
     cleaned = (tsv_text or "").strip()
-    if not cleaned:
+    html_text_rows, html_link_rows = _extract_html_table(html_text)
+
+    if not cleaned and not html_text_rows:
         return SheetSnapshot(
             source_label="Clipboard",
             loaded_at=now_str,
             error="Clipboard is empty.",
         )
-    reader = csv.reader(io.StringIO(cleaned), delimiter="\t")
-    matrix = [[c.strip() for c in row] for row in reader]
+
+    # Prefer HTML table when it carries links & valid cells (guarantees 1:1 row alignment even with multiline cells)
+    has_html_links = any(any(cell_links for cell_links in r) for r in html_link_rows)
+    if html_text_rows and (has_html_links or not cleaned):
+        matrix = html_text_rows
+        links_grid: list[list[list[str]]] | None = html_link_rows if has_html_links else None
+    else:
+        reader = csv.reader(io.StringIO(cleaned), delimiter="\t")
+        matrix = [[c.strip() for c in row] for row in reader]
+        links_grid = html_link_rows if (has_html_links and len(html_link_rows) == len(matrix)) else None
+
     hdr_idx, _ = _find_header_row(matrix)
-    rows = _parse_matrix(matrix, assume_no_header=(hdr_idx < 0))
+    rows = _parse_matrix(
+        matrix,
+        assume_no_header=(hdr_idx < 0),
+        hyperlinks_matrix=links_grid,
+    )
     if not rows:
         return SheetSnapshot(
             source_label="Clipboard",
@@ -389,8 +592,8 @@ class SheetFolderWatcher(QObject):
         self.snapshotUpdated.emit(self.snapshot)
         return self.snapshot
 
-    def load_from_clipboard(self, tsv_text: str) -> SheetSnapshot:
-        snap = parse_clipboard_tsv(tsv_text)
+    def load_from_clipboard(self, tsv_text: str, html_text: str = "") -> SheetSnapshot:
+        snap = parse_clipboard_tsv(tsv_text, html_text=html_text)
         if not snap.error:
             self.snapshot = snap
             self.snapshotUpdated.emit(self.snapshot)

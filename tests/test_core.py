@@ -42,6 +42,13 @@ def test_seed_and_database_crud(tmp_path: Path) -> None:
 
     scenarios = db.list_scenarios()
     assert len(scenarios) == 21
+    from app.config import ESCALATED_TO_OPTIONS
+    for sc in scenarios:
+        assert sc.default_escalated_to in ESCALATED_TO_OPTIONS
+        assert sc.response_template.startswith("Hello Team!\nThank you for reaching out.\n\n")
+        assert sc.response_template.endswith(
+            "Please let us know if you need any further assistance!\nBest regards."
+        )
     assert len(db.list_lookup_items("operator")) >= 15
     assert len(db.list_lookup_items("provider")) >= 10
 
@@ -274,13 +281,34 @@ def test_pyside6_ui_smoke(tmp_path: Path) -> None:
     win.show()
     app.processEvents()
 
-    # Apply a scenario, fill ticket/operator, save to shift queue
+    # Apply a scenario, verify Practice omits Column O and Live restores it
     assert win.quick_case_view.apply_scenario_by_code("FRD-EVO-OVER5K")
+    assert win.quick_case_view.build_case_record().current_situation != ""
+    win.quick_case_view.btn_practice.click()
+    app.processEvents()
+    practice_rec = win.quick_case_view.build_case_record()
+    assert practice_rec.case_type == "Practice"
+    assert practice_rec.current_situation == ""
+    assert build_excel_main_rows([practice_rec])[0][14] == ""
+    win.quick_case_view.btn_live.click()
+    app.processEvents()
+    assert win.quick_case_view.build_case_record().current_situation != ""
+
     win.quick_case_view.ticket_id_input.setText("Teams - Nova Code")
     win.quick_case_view.operator_combo.setCurrentText("TechBridge")
     win.quick_case_view.variable_bar.set_value("Player ID", "1462237")
     win.quick_case_view.save_current_case()
     assert db.count_open_cases() == 1
+
+    # Switch to Shift Queue and verify clicking a ticket opens the Ticket Details tab
+    win.switch_page(2)
+    app.processEvents()
+    assert win.shift_queue_view.table.rowCount() >= 1
+    win.shift_queue_view._on_local_cell_clicked(0, 2)
+    app.processEvents()
+    assert win.shift_queue_view.btn_details_tab.isChecked()
+    assert win.shift_queue_view.right_stack.currentIndex() == 1
+    assert win.shift_queue_view.detail_panel.ticket_title_lbl.text() == "Teams - Nova Code"
 
     # Switch through all 4 views & toggle Light/Dark theme
     for idx in range(4):
@@ -372,10 +400,12 @@ def test_sheet_sync_csv_xlsx_and_clipboard(tmp_path: Path) -> None:
         [
             "13/12/2026", "13/12/2026", "19:00-03:00", "Analyst A", "Teams - HOCO",
             "Live", "Pending", "HOCO", "Game Launch Failure", "Waiting on provider",
-            "Checked logs", "Hello, Team.", "Provider", "Yes",
+            "Checked logs at https://logs.example.com/launch/42", "Hello, Team.", "Provider", "Yes",
             "Operator (21:10) > Team > Provider (21:18)", "",
         ]
     )
+    # Attach a native Excel cell hyperlink on Ticket ID (Column E, Row 5)
+    ws.cell(row=5, column=5).hyperlink = "https://backoffice.example.com/tickets/hoco-1"
     wb.save(xlsx_path)
 
     assert find_latest_spreadsheet(watch_dir) == xlsx_path
@@ -384,8 +414,11 @@ def test_sheet_sync_csv_xlsx_and_clipboard(tmp_path: Path) -> None:
     assert len(xsnap.rows) == 1
     assert xsnap.rows[0].case.ticket_id == "Teams - HOCO"
     assert xsnap.rows[0].excel_row_number == 5
+    xlinks = dict(xsnap.rows[0].links)
+    assert xlinks.get("Ticket ID") == "https://backoffice.example.com/tickets/hoco-1"
+    assert xlinks.get("Reasoning") == "https://logs.example.com/launch/42"
 
-    # Clipboard quick sync test (headerless TSV row copied from Excel Online)
+    # Clipboard quick sync test (headerless TSV + Excel Online HTML <a href> hyperlink)
     tsv_line = "\t".join(
         [
             "13/12/2026", "13/12/2026", "19:00-03:00", "Analyst A", "P-9999",
@@ -393,10 +426,18 @@ def test_sheet_sync_csv_xlsx_and_clipboard(tmp_path: Path) -> None:
             "Checking", "Hello", "Provider", "Yes", "Operator (22:00) > Team > Provider (22:05)", "",
         ]
     )
-    csnap = parse_clipboard_tsv(tsv_line)
+    html_clip = (
+        '<table><tr><td>13/12/2026</td><td>13/12/2026</td><td>19:00-03:00</td><td>Analyst A</td>'
+        '<td><a href="https://backoffice.example.com/tickets/P-9999">P-9999</a></td>'
+        '<td>Live</td><td>In Progress</td><td>Slotgrator</td><td>Round Check</td><td>Escalated</td>'
+        '<td>Checking</td><td>Hello</td><td>Provider</td><td>Yes</td>'
+        '<td>Operator (22:00) &gt; Team &gt; Provider (22:05)</td><td></td></tr></table>'
+    )
+    csnap = parse_clipboard_tsv(tsv_line, html_text=html_clip)
     assert not csnap.error
     assert len(csnap.rows) == 1
     assert csnap.rows[0].case.ticket_id == "P-9999"
+    assert ("Ticket ID", "https://backoffice.example.com/tickets/P-9999") in csnap.rows[0].links
 
 
 def test_tactile_microinteractions_and_feedback(tmp_path: Path) -> None:
@@ -568,6 +609,14 @@ def test_ai_cli_provider_agy_command_and_parsing() -> None:
     assert "--add-dir" in icmd and "/tmp/stage" in icmd
     assert "screenshot_1.png" in icmd[icmd.index("-p") + 1]
     assert "Analyst Notes / Extra Context" in icmd[icmd.index("-p") + 1]
+    assert "BOTTOM-TO-TOP" in img_req.system_prompt
+    assert "Start Date" in img_req.system_prompt
+    assert TICKET_EXTRACTION_SCHEMA["properties"]["escalated_to"]["enum"] == [
+        "",
+        "Provider",
+        "Internal Team (Alex / Genimir / Pedro)",
+    ]
+    assert "case_date" in TICKET_EXTRACTION_SCHEMA["properties"]
 
     # Generic non-agy CLI keeps stdin prompt piping
     ollama = CLIAIProvider("ollama run llama3")
@@ -599,7 +648,8 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
                     text="{}",
                     duration_seconds=0.4,
                     structured_output={
-                        "ticket_id": "Teams - Nova Code",
+                        "ticket_id": "P-7072",
+                        "case_date": "2026-12-16",
                         "operator_name": "TechBridge",
                         "provider": "Evolution",
                         "player_id": "1462237",
@@ -614,7 +664,7 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
                         "actions_taken": "Waiting on provider",
                         "escalated_to": "Evolution",
                         "where_issue_sits": "Provider",
-                        "reasoning": "30-day cumulative net win exceeds 5,000 EUR; escalated to Evolution Risk Team.",
+                        "reasoning": "30-day net win exceeds 5,000 EUR; escalated to provider.",
                         "conclusion_draft": "",
                         "next_action": "Follow up with Evolution after 24 hours",
                         "confidence_note": "Matched Evolution >5k legitimacy scenario from context & screenshot.",
@@ -666,8 +716,11 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
         apply_context_texts=True,
     )
     assert filled >= 10
-    assert win.quick_case_view.ticket_id_input.text() == "Teams - Nova Code"
+    assert win.quick_case_view.ticket_id_input.text() == "P-7072"
+    assert win.quick_case_view.case_date_input.text() == "16/12/2026"
     assert win.quick_case_view.operator_combo.currentText() == "TechBridge"
+    assert win.quick_case_view.escalated_combo.currentText() == "Provider"
+    assert not win.quick_case_view.escalated_combo.isEditable()
     assert win.quick_case_view.variable_bar.get_values()["Player ID"] == "1462237"
     assert win.quick_case_view.op_time_input.text() == "21:14"
     assert win.quick_case_view.amount_eur_input.text() == "5400"
@@ -675,6 +728,21 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
     assert "5,000 EUR" in win.quick_case_view.reasoning_edit.toPlainText()
     assert "Evolution after 24 hours" in win.quick_case_view.next_action_input.text()
     dlg.close()
+
+    # 1b. Switching to another scenario must NOT carry over AI/scenario edits (variables, amount, provider, text)
+    assert win.quick_case_view.apply_scenario_by_code("RND-DETAILS")
+    assert win.quick_case_view.variable_bar.get_values().get("Player ID", "") == ""
+    assert win.quick_case_view.amount_eur_input.text() == ""
+    assert win.quick_case_view.provider_combo.currentText() == ""
+    assert win.quick_case_view.escalated_combo.currentText() == ""
+    assert win.quick_case_view.conclusion_edit.toPlainText().startswith(
+        "Hello Team!\nThank you for reaching out.\n\n"
+    )
+    assert win.quick_case_view.conclusion_edit.toPlainText().endswith(
+        "Please let us know if you need any further assistance!\nBest regards."
+    )
+    # Restore FRD-EVO-OVER5K for Polish test below
+    assert win.quick_case_view.apply_scenario_by_code("FRD-EVO-OVER5K")
 
     # 2. Test async AI Polish + Undo restoration
     original_reply = win.quick_case_view.conclusion_edit.toPlainText()
@@ -699,7 +767,7 @@ def test_packaging_assets_and_windows_cli_detection() -> None:
     from app.config import APP_VERSION, ASSETS_DIR
     from app.services.ai.cli_provider import CLIAIProvider
 
-    assert APP_VERSION == "0.2.0"
+    assert APP_VERSION == "0.3.0"
     for filename in (
         "app-icon.svg",
         "app-icon.png",
@@ -718,6 +786,530 @@ def test_packaging_assets_and_windows_cli_detection() -> None:
     assert CLIAIProvider("agy.exe --model gemini-4-hydrogen-low").is_agy()
     assert CLIAIProvider("agy.cmd").is_agy()
     assert CLIAIProvider("/home/user/.local/bin/agy").is_agy()
+
+
+def test_sheet_learning_indexing_retrieval_and_guardrails(tmp_path: Path) -> None:
+    """Verify incremental delta indexing, approved few-shot retrieval, insights, and QA checks."""
+    from app.db.models import SheetCaseRow
+    from app.services.sheet_learning import (
+        compute_sheet_insights,
+        find_similar_knowledge_cases,
+        select_rows_for_learning,
+        sync_snapshot_to_knowledge_db,
+        validate_suggested_scenario,
+    )
+    from app.services.sheet_sync import SheetSnapshot
+
+    db = Database(tmp_path / "learn_unit.db")
+    db.seed_if_empty(get_initial_scenarios())
+
+    row_pass = SheetCaseRow(
+        excel_row_number=10,
+        case=CaseRecord(
+            shift_date="17/12/2026",
+            ticket_id="Teams - NovaOp",
+            case_type="Live",
+            case_state="Closed",
+            operator_name="NovaBrand",
+            provider="Evolution",
+            issue_summary="Bonus buy round stuck pending settlement",
+            actions_taken="Solved by me",
+            reasoning="Confirmed round settled on Evolution Backoffice after 2 minutes.",
+            conclusion="Hello, Team,\n\nWe confirmed the bonus buy round settled normally.\n\nBest regards.",
+        ),
+        reviewer_result="Pass",
+        reviewer_notes="PASS",
+    )
+    row_fail = SheetCaseRow(
+        excel_row_number=11,
+        case=CaseRecord(
+            shift_date="17/12/2026",
+            ticket_id="Teams - BadOp",
+            case_type="Live",
+            case_state="Closed",
+            operator_name="NovaBrand",
+            provider="Evolution",
+            issue_summary="Bonus buy round stuck pending settlement",
+            actions_taken="Solved by me",
+            reasoning="Bad guess without checking logs.",
+            conclusion="We promise to credit your balance soon.",
+        ),
+        reviewer_result="Fail",
+        first_failed_check="Missing evidence",
+        reviewer_notes="Never promise balance credit and always attach Backoffice evidence.",
+    )
+    snap1 = SheetSnapshot(
+        source_path=tmp_path / "backlog.csv",
+        source_label="backlog.csv",
+        rows=[row_fail, row_pass],
+    )
+
+    s1 = sync_snapshot_to_knowledge_db(db, snap1)
+    assert s1.total_indexed == 2
+    assert s1.new_or_changed == 2
+    assert s1.unanalyzed_count == 2
+
+    # Few-shot retrieval MUST return Pass case and strictly exclude Fail case
+    matches = find_similar_knowledge_cases(db, "NovaBrand bonus buy round stuck Evolution", limit=3)
+    assert len(matches) == 1
+    assert matches[0].ticket_id == "Teams - NovaOp"
+
+    # Deterministic insights detect unlisted operator + reviewer breakdown
+    ins = compute_sheet_insights(db)
+    assert ins.reviewer_counts == {"Pass": 1, "Fail": 1}
+    assert ins.top_failed_checks == [("Missing evidence", 1)]
+    assert any(name == "NovaBrand" and cnt == 2 for name, cnt in ins.unlisted_operators)
+
+    # Mark analyzed -> unchanged re-sync produces 0 new/changed
+    db.mark_knowledge_analyzed()
+    s2 = sync_snapshot_to_knowledge_db(db, snap1)
+    assert s2.total_indexed == 2
+    assert s2.new_or_changed == 0
+    assert s2.unanalyzed_count == 0
+
+    # Updating row 11 replaces stale fingerprint cleanly (no duplicate rows) and flags only 1 unanalyzed
+    row_fail.case.reasoning = "Escalated with full evidence attached."
+    row_fail.reviewer_result = "Pass"
+    s3 = sync_snapshot_to_knowledge_db(db, snap1)
+    assert s3.total_indexed == 2
+    assert s3.new_or_changed == 1
+    assert s3.unanalyzed_count == 1
+    delta_rows = select_rows_for_learning(db, mode="delta")
+    assert len(delta_rows) == 1
+    assert delta_rows[0].ticket_id == "Teams - BadOp"
+
+    # Guardrail validator catches unsafe AI scenario templates while allowing clean ones
+    bad_warnings = validate_suggested_scenario(
+        {
+            "title": "Leaky Scenario",
+            "response_template": "Here is the Provider Response: player committed fraud and will credit soon.",
+        }
+    )
+    assert len(bad_warnings) >= 2
+    good_warnings = validate_suggested_scenario(
+        {
+            "title": "Bonus Buy Settlement Confirmed",
+            "response_template": "Hello, Team,\n\nWe checked Round [Round ID] for Player [Player ID] and confirmed settlement.\n\nBest regards.",
+        }
+    )
+    assert good_warnings == []
+
+    db.close()
+
+
+def test_ai_learn_dialog_feedback_loop_and_settings_autosave(tmp_path: Path) -> None:
+    """End-to-end test: AI Learn approval persists to SQLite, feeds AI Auto-Fill, and settings auto-save."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import time
+
+    from PySide6.QtWidgets import QApplication
+
+    from app.db.models import SheetCaseRow
+    from app.services.ai.base import AIProvider, AIRequest, AIResponse
+    from app.services.sheet_learning import sync_snapshot_to_knowledge_db
+    from app.services.sheet_sync import SheetSnapshot
+    from app.ui.main_window import MainWindow
+    from app.ui.widgets.ai_extract_dialog import AIExtractDialog
+    from app.ui.widgets.ai_learn_dialog import AILearnDialog
+
+    captured_requests: list[AIRequest] = []
+
+    class _FeedbackFakeAI(AIProvider):
+        def is_available(self) -> bool:
+            return True
+
+        def run(self, request: AIRequest) -> AIResponse:
+            captured_requests.append(request)
+            if request.task == "sheet_learning":
+                return AIResponse(
+                    ok=True,
+                    text="{}",
+                    duration_seconds=0.5,
+                    structured_output={
+                        "executive_summary": "Detected recurring Bonus Buy delay pattern and missing evidence reviewer pitfalls.",
+                        "new_scenarios": [
+                            {
+                                "code": "RND-BONUS-DELAY",
+                                "title": "Bonus Buy Settlement Delay",
+                                "category": "Round",
+                                "default_case_state": "Closed",
+                                "default_actions_taken": "Solved by me",
+                                "default_escalated_to": "",
+                                "default_where_sits": "Provider",
+                                "default_provider": "Pragmatic",
+                                "default_issue_summary": "Bonus Buy settlement delayed",
+                                "default_reasoning": "Verified settlement completed normally in Backoffice.",
+                                "response_template": "Hello, Team,\n\nWe verified Round [Round ID] for Player [Player ID] and confirmed settlement.\n\nBest regards.",
+                                "runbook_tip": "Attach clean operator-side round summary screenshot without provider logs.",
+                                "is_money_related": False,
+                                "evidence_count": 3,
+                                "rationale": "Appeared 3 times in recent Live shifts.",
+                            }
+                        ],
+                        "scenario_improvements": [
+                            {
+                                "target_code": "RND-DETAILS",
+                                "target_title": "Round Details & Hand History Delivery",
+                                "suggested_runbook_tip": "Always attach redacted round history evidence to avoid Missing evidence reviewer flags.",
+                                "suggested_reasoning_improvement": "",
+                                "suggested_template_improvement": "",
+                                "rationale": "Top reviewer failure was Missing evidence.",
+                            }
+                        ],
+                        "learned_rules": [
+                            {
+                                "title": "Always Confirm Evidence Attachment",
+                                "category": "QA",
+                                "rule_text": "Verify operator-safe Backoffice evidence is attached before closing tickets.",
+                                "source_summary": "Derived from Missing evidence reviewer check.",
+                            }
+                        ],
+                        "suggested_operators": ["FreshOperator"],
+                        "suggested_providers": ["Hacksaw"],
+                    },
+                    raw_metadata={"cli": "agy"},
+                )
+            return AIResponse(
+                ok=True,
+                text="{}",
+                duration_seconds=0.2,
+                structured_output={
+                    "ticket_id": "Teams - FreshOperator",
+                    "operator_name": "FreshOperator",
+                    "provider": "Pragmatic",
+                    "player_id": "5510",
+                    "round_id": "BB-44",
+                    "game_name": "Gates of Olympus",
+                    "amount_eur": "",
+                    "money_involved": "",
+                    "operator_msg_time": "22:10",
+                    "issue_summary": "Bonus Buy settlement delayed",
+                    "suggested_scenario_code": "RND-BONUS-DELAY",
+                    "case_state": "",
+                    "actions_taken": "",
+                    "escalated_to": "",
+                    "where_issue_sits": "",
+                    "reasoning": "",
+                    "conclusion_draft": "",
+                    "next_action": "",
+                    "confidence_note": "Matched newly learned Bonus Buy scenario.",
+                },
+                raw_metadata={"cli": "agy"},
+            )
+
+    app = QApplication.instance() or QApplication([])
+    db_path = tmp_path / "feedback_loop.db"
+    db = Database(db_path)
+    db.seed_if_empty(get_initial_scenarios())
+    # Point watch dir at an empty temp folder so workspace sheet_sync doesn't interfere
+    empty_watch = tmp_path / "empty_watch"
+    empty_watch.mkdir()
+    s = db.load_settings()
+    s.sheet_watch_dir = str(empty_watch)
+    db.save_settings(s)
+
+    # Index 1 approved case into SQLite sheet_knowledge
+    sync_snapshot_to_knowledge_db(
+        db,
+        SheetSnapshot(
+            source_path=tmp_path / "sheet.csv",
+            source_label="sheet.csv",
+            rows=[
+                SheetCaseRow(
+                    excel_row_number=5,
+                    case=CaseRecord(
+                        shift_date="17/12/2026",
+                        ticket_id="Teams - FreshOperator",
+                        case_type="Live",
+                        case_state="Closed",
+                        operator_name="FreshOperator",
+                        provider="Pragmatic",
+                        issue_summary="Bonus Buy settlement delayed on Gates of Olympus",
+                        actions_taken="Solved by me",
+                        reasoning="Confirmed bonus buy settled normally.",
+                        conclusion="Hello, Team,\n\nConfirmed settlement.\n\nBest regards.",
+                    ),
+                    reviewer_result="Pass",
+                )
+            ],
+        ),
+    )
+
+    win = MainWindow(db)
+    fake = _FeedbackFakeAI()
+    win._ai_provider_override = fake
+    win.show()
+    app.processEvents()
+
+    # 1. Run AILearnDialog and approve all suggestions
+    learn_dlg = AILearnDialog(
+        db,
+        win.settings,
+        source_label="sheet.csv",
+        theme="dark",
+        provider_override=fake,
+        parent=win,
+    )
+    learn_dlg.start_analysis()
+    deadline = time.monotonic() + 5.0
+    while learn_dlg.ai_result is None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert learn_dlg.ai_result is not None
+    assert learn_dlg.apply_btn.isEnabled()
+    learn_dlg.apply_selected()
+    assert learn_dlg.applied_run is not None
+    assert learn_dlg.applied_run.new_scenarios_applied == 1
+    assert learn_dlg.applied_run.updated_scenarios_applied == 1
+    assert learn_dlg.applied_run.rules_applied == 1
+    assert learn_dlg.applied_run.lookups_applied == 2
+    learn_dlg.close()
+
+    # Verify DB persisted everything permanently
+    assert db.get_scenario_by_code("RND-BONUS-DELAY") is not None
+    assert "Missing evidence" in (db.get_scenario_by_code("RND-DETAILS").runbook_tip)
+    assert len(db.list_learned_rules(active_only=True)) == 1
+    assert "FreshOperator" in db.list_lookup_items("operator")
+    assert "Hacksaw" in db.list_lookup_items("provider")
+    assert db.count_knowledge_cases(only_unanalyzed=True) == 0
+
+    # 2. Verify AI Auto-Fill automatically injects similar approved sheet case + active learned QA rule!
+    extract_dlg = AIExtractDialog(
+        win.settings,
+        db.list_scenarios(),
+        db.list_lookup_items("operator"),
+        db.list_lookup_items("provider"),
+        db=db,
+        theme="dark",
+        provider_override=fake,
+        parent=win,
+    )
+    extract_dlg.input_edit.setPlainText(
+        "FreshOperator: Gates of Olympus bonus buy settlement delayed for player 5510"
+    )
+    extract_dlg.start_extraction()
+    deadline = time.monotonic() + 5.0
+    while extract_dlg.extracted_data is None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    extract_dlg.close()
+
+    extract_reqs = [r for r in captured_requests if r.task == "extract_ticket_fields"]
+    assert len(extract_reqs) == 1
+    assert "Always Confirm Evidence Attachment" in extract_reqs[0].system_prompt
+    assert "Similar Approved Historical Cases" in extract_reqs[0].system_prompt
+    assert "FreshOperator" in extract_reqs[0].system_prompt
+
+    # 3. Verify Settings auto-save permanently on change (without even clicking Save button!)
+    win.switch_page(3)
+    app.processEvents()
+    win.scenarios_view.prof_clip_mode.setCurrentIndex(1)  # tsv_single_line
+    win.scenarios_view.prof_inc_opt.setChecked(True)
+    win.scenarios_view.ai_sheet_memory_chk.setChecked(False)
+    win.scenarios_view.ai_cli_input.setText("agy --model gemini-4-carbon-medium")
+    win.scenarios_view.ai_cli_input.editingFinished.emit()
+    app.processEvents()
+
+    win.close()
+    db.close()
+
+    # Reopen a fresh Database connection to prove every change is fixed on disk
+    db2 = Database(db_path)
+    reloaded = db2.load_settings()
+    assert reloaded.clipboard_mode == "tsv_single_line"
+    assert reloaded.include_optional_on_copy is True
+    assert reloaded.ai_use_sheet_memory is False
+    assert reloaded.ai_cli_command == "agy --model gemini-4-carbon-medium"
+    assert db2.get_scenario_by_code("RND-BONUS-DELAY") is not None
+    assert len(db2.list_learned_rules()) == 1
+    assert len(db2.list_feedback_runs()) == 1
+    db2.close()
+
+
+def test_excel_graph_encoding_errors_and_live_sync_flow(tmp_path: Path) -> None:
+    """Verify Microsoft Graph sharing URL encoding, error diagnostics, and live OAuth sync into UI + SQLite."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import time
+
+    from PySide6.QtWidgets import QApplication
+
+    from app.services.excel_graph import (
+        RemoteFetchResult,
+        ResolvedDriveItem,
+        encode_sharing_url,
+        format_auth_error,
+        format_graph_http_error,
+        normalize_authority,
+    )
+    from app.services.sheet_sync import SheetSnapshot, _parse_matrix
+    from app.ui.main_window import MainWindow
+
+    # 1. Graph shareId base64url encoding matches Microsoft Graph specification
+    url = "https://company.sharepoint.com/:x:/r/sites/ops/Backlog%20Cases.xlsx"
+    encoded = encode_sharing_url(url)
+    assert encoded.startswith("u!")
+    assert "=" not in encoded and "/" not in encoded and "+" not in encoded
+    assert normalize_authority("organizations") == "https://login.microsoftonline.com/organizations"
+
+    # 2. Corporate Entra ID admin consent & HTTP errors produce clear actionable messages
+    consent_msg = format_auth_error("access_denied", "AADSTS90094: Admin approval required")
+    assert "admin approval" in consent_msg.lower()
+    assert "401" in format_graph_http_error(401, {"error": {"code": "InvalidAuthenticationToken"}})
+    assert "403" in format_graph_http_error(403, {"error": {"code": "accessDenied"}})
+
+    # 3. End-to-end headless UI flow with mock GraphBackend (sign-in -> live sync -> incremental update -> sign-out)
+    headers = [
+        "Shift Date", "Case Date", "Shift", "Team member", "Ticket ID", "Type",
+        "Case State", "Operator / Customer", "Issue summary (what was reported)",
+        "Actions taken", "Reasoning (why you concluded this)",
+        "Conclusion (reply sent or proposed)", "Escalated to",
+        "Recorded in ticket and / or handover?",
+        "Current ticket situation (Live + In Progress / Pending)",
+        "Estimated resolution time",
+    ]
+    base_rows = [
+        headers,
+        [
+            "18/12/2026", "18/12/2026", "19:00-03:00", "Murilo Santos", "Teams - TechBridge",
+            "Live", "Pending", "TechBridge", "Round Check Live", "Waiting on provider",
+            "Escalated to Evolution", "Hello, Team.", "Evolution", "Yes",
+            "Operator (21:10) > Team > Provider (21:15)", "",
+        ],
+    ]
+
+    class _FakeGraphBackend:
+        def __init__(self) -> None:
+            self.signed_in_email = ""
+            self.matrix = list(base_rows)
+            self.fetch_count = 0
+
+        def get_cached_account_email(self, client_id: str, tenant_id: str) -> str:
+            return self.signed_in_email
+
+        def sign_in_interactive(self, client_id: str, tenant_id: str) -> tuple[str, str]:
+            assert client_id == "11111111-2222-3333-4444-555555555555"
+            self.signed_in_email = "murilo@company.com"
+            return "fake-token-123", self.signed_in_email
+
+        def acquire_token_silent(self, client_id: str, tenant_id: str) -> tuple[str, str]:
+            if not self.signed_in_email:
+                raise RuntimeError("Not signed in")
+            return "fake-token-123", self.signed_in_email
+
+        def sign_out(self, client_id: str, tenant_id: str) -> None:
+            self.signed_in_email = ""
+
+        def fetch_sheet_snapshot(
+            self,
+            access_token: str,
+            share_url: str,
+            *,
+            preferred_sheet_name: str = "",
+            cached_item: ResolvedDriveItem | None = None,
+            last_content_hash: str = "",
+        ) -> RemoteFetchResult:
+            self.fetch_count += 1
+            rows = _parse_matrix(self.matrix)
+            content_hash = f"hash-v{len(self.matrix)}"
+            return RemoteFetchResult(
+                snapshot=SheetSnapshot(
+                    source_path=None,
+                    source_label="Excel Online: Backlog Cases.xlsx (Case Log)",
+                    loaded_at="01:45:00",
+                    rows=rows,
+                    is_remote=True,
+                ),
+                content_hash=content_hash,
+                worksheet_name="Case Log",
+                changed=(content_hash != last_content_hash),
+                item=ResolvedDriveItem(
+                    drive_id="drv-1", item_id="itm-1", name="Backlog Cases.xlsx"
+                ),
+            )
+
+    app = QApplication.instance() or QApplication([])
+    db_path = tmp_path / "excel_live.db"
+    db = Database(db_path)
+    db.seed_if_empty(get_initial_scenarios())
+    empty_watch = tmp_path / "empty_watch"
+    empty_watch.mkdir()
+    st = db.load_settings()
+    st.sheet_watch_dir = str(empty_watch)
+    db.save_settings(st)
+
+    backend = _FakeGraphBackend()
+    win = MainWindow(db, graph_backend=backend)
+    win.show()
+    app.processEvents()
+
+    # Excel Online UI must be hidden & inaccessible by default while implementation stays intact
+    assert not win.scenarios_view.tabs.isTabVisible(win.scenarios_view._excel_tab_index)
+    assert not win.scenarios_view.tabs.isTabEnabled(win.scenarios_view._excel_tab_index)
+    assert win.shift_queue_view.excel_live_btn.isHidden()
+
+    # Exercise the underlying preserved Excel Online settings & service implementation directly
+    win.switch_page(3)
+    win.scenarios_view.excel_client_id_input.setText("11111111-2222-3333-4444-555555555555")
+    win.scenarios_view.excel_client_id_input.editingFinished.emit()
+    win.scenarios_view.excel_url_input.setText(url)
+    win.scenarios_view.excel_url_input.editingFinished.emit()
+    win.scenarios_view.excel_interval_combo.setCurrentIndex(0)  # 15s
+    app.processEvents()
+
+    # Sign in -> automatically triggers initial read-only sync from Excel Online!
+    win.scenarios_view._on_excel_signin_clicked()
+    deadline = time.monotonic() + 5.0
+    while db.count_knowledge_cases() < 1 and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert win.excel_graph.is_connected
+    assert win.excel_graph.account_email == "murilo@company.com"
+    assert win.excel_graph.is_polling
+    assert db.count_knowledge_cases() == 1
+    assert db.count_knowledge_cases(only_unanalyzed=True) == 1
+    assert win.shift_queue_view.excel_live_btn.isHidden()
+    assert "AI Learn (1 new)" in win.shift_queue_view.ai_learn_btn.text()
+
+    # Simulate colleague adding a 2nd row live in Excel Online -> next poll picks it up automatically!
+    backend.matrix.append(
+        [
+            "18/12/2026", "18/12/2026", "19:00-03:00", "Bernardo Peixoto", "P-7777",
+            "Live", "Closed", "HOCO", "Game Launch Resolved", "Solved by me",
+            "Confirmed game loads", "Hello, Team.", "", "Yes",
+            "Operator (22:00) > Team > Resolved (22:05)", "",
+        ]
+    )
+    win.excel_graph.sync_now(manual=False)
+    deadline = time.monotonic() + 5.0
+    while db.count_knowledge_cases() < 2 and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert db.count_knowledge_cases() == 2
+    assert "AI Learn (2 new)" in win.shift_queue_view.ai_learn_btn.text()
+
+    # Sign out clears connection & stops polling
+    win._on_excel_sign_out_requested()
+    app.processEvents()
+    assert not win.excel_graph.is_connected
+    assert not win.excel_graph.is_polling
+    assert win.shift_queue_view.excel_live_btn.isHidden()
+
+    win.close()
+    db.close()
+
+    # Verify Excel Online settings persisted cleanly in SQLite across restart
+    db2 = Database(db_path)
+    s2 = db2.load_settings()
+    assert s2.excel_client_id == "11111111-2222-3333-4444-555555555555"
+    assert s2.excel_share_url == url
+    assert s2.excel_poll_interval_sec == 15
+    assert db2.count_knowledge_cases() == 2
+    db2.close()
+
+
 
 
 

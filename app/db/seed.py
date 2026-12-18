@@ -18,19 +18,16 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Round Check - Open/Unclosed Round",
-            default_reasoning=(
-                "The operator requested a check for an open/unclosed round. "
-                "Logs show the first wager request timed out and the subsequent retry failed due to insufficient funds."
-            ),
+            default_reasoning="First wager timed out and retry failed due to insufficient funds on operator side.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We checked the logs for the round that remains open and saw that the first wager request failed due to a timeout, "
                 "and the second wager request failed due to insufficient funds. We also noticed that the same pattern happened in another "
                 "occurrence and the game remained open as well.\n\n"
                 "From what we see, this may be related to how this flow is handled on your side during those errors. "
                 "Please find attached the screenshots showing both errors for your reference.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(
@@ -51,13 +48,13 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Round Details",
-            default_reasoning="The operator requested round details and hand history visuals for round [Round ID].",
+            default_reasoning="Sent round details and hand history for round [Round ID].",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "Please find the requested round details and history attached for your reference "
                 "(Round ID: [Round ID], Player ID: [Player ID], Game: [Game]).\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(
@@ -78,16 +75,13 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Waiting on provider",
             default_escalated_to="Provider",
             default_issue_summary="Round Details / Outcome Dispute",
-            default_reasoning=(
-                "The operator requested full hand history / outcome verification for round [Round ID]. "
-                "Escalated to the provider for verification."
-            ),
+            default_reasoning="Escalated round [Round ID] to provider for hand history / outcome verification.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We have escalated this request to the game provider to verify the round details and retrieve the complete hand history. "
                 "We will keep you updated as soon as we receive their response.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(
@@ -111,18 +105,15 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Round Legitimacy Check",
-            default_reasoning=(
-                "The operator requested a round legitimacy check for Round ID [Round ID]. "
-                "Platform logs and transaction records show normal processing with no technical issues."
-            ),
+            default_reasoning="Platform logs show normal processing with no technical issues on round [Round ID].",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We checked the logs and transaction records on our end for the reported round, and everything processed normally "
                 "with no technical issues found.\n\n"
                 "While formal gameplay audits are handled by the game provider, everything looks normal on our side. "
                 "We've attached the round details and screenshots for your reference.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Never state that a player did or did not commit fraud; report only factual platform records.",
@@ -140,18 +131,15 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Round Legitimacy Check (Evolution)",
-            default_reasoning=(
-                "The operator requested an Evolution legitimacy check for Player [Player ID]. "
-                "Cumulative net win over the past 30 days is below the mandatory 5,000 EUR/USD threshold."
-            ),
+            default_reasoning="30-day net win for Player [Player ID] is below Evolution's 5,000 EUR/USD threshold.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "Regarding the legitimacy check for Player [Player ID], what we can see from our side appears normal.\n\n"
                 "Please note that official legitimacy investigations into betting activity are handled directly by the Evolution Risk Team "
                 "and require the player to reach a minimum net win of 5,000 EUR/USD over a 30-day period. Since this player's cumulative "
                 "winnings have not reached that minimum threshold, we cannot submit the case to the provider for a formal investigation.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(
@@ -171,19 +159,16 @@ def get_initial_scenarios() -> list[Scenario]:
             starred=True,
             default_case_state="Pending",
             default_actions_taken="Escalated",
-            default_escalated_to="Evolution",
+            default_escalated_to="Provider",
             default_issue_summary="Round Legitimacy Check (Evolution > 5k)",
-            default_reasoning=(
-                "The operator requested a legitimacy investigation for Player [Player ID]. "
-                "Preliminary review confirmed 30-day cumulative net win exceeds 5,000 EUR/USD; escalated to Evolution Risk Team."
-            ),
+            default_reasoning="30-day net win for Player [Player ID] exceeds 5,000 EUR/USD; escalated to provider.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We reviewed the preliminary details and confirmed that the player has exceeded the 5,000 EUR/USD minimum net win "
                 "threshold required for a formal review.\n\n"
                 "We are escalating this case to Evolution for a thorough investigation and will keep you updated as soon as we have any news.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(
@@ -209,19 +194,16 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Legitimacy Audit Update — No Irregularities",
-            default_reasoning=(
-                "Provider completed the legitimacy investigation for Player [Player ID] and confirmed no irregularities "
-                "in bets, game resolution, or balance updates."
-            ),
+            default_reasoning="Provider audit confirmed no irregularities for Player [Player ID].",
             response_template=(
-                "Hello, Team,\n\n"
-                "Thank you for your patience.\n\n"
+                "Hello Team!\n"
+                "Thank you for reaching out.\n\n"
                 "We have received the investigation update from the provider regarding user [Player ID] in the reported round.\n\n"
                 "According to the game server logs, no irregularities were found:\n"
                 "* The bets were accepted in the intended amount.\n"
                 "* The game resolved in accordance with the real game outcome.\n"
                 "* The user's balance was updated in accordance with the real game outcome.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Update the original pending case to Closed once the operator receives the provider's audit update.",
@@ -239,20 +221,16 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Opposite Betting Check — Excluded Game",
-            default_reasoning=(
-                "Operator requested an opposite betting check on an excluded Evolution game type "
-                "(Baccarat, Lucky Baccarat, Bac Bo, Dragon Tiger, Top Card, or Super Andar Bahar). "
-                "Informed operator to use Evolution BO Opposite Betting Search tool."
-            ),
+            default_reasoning="Excluded Evolution game type; directed operator to Evolution BO Opposite Betting Search.",
             response_template=(
-                "Hello, Team,\n\n"
-                "Thank you for your patience.\n\n"
+                "Hello Team!\n"
+                "Thank you for reaching out.\n\n"
                 "We have received a response from Evolution's Risk Team regarding your opposite betting check request.\n\n"
                 "Please be advised that Evolution does not perform regular opposite betting investigations for Baccarat, "
                 "Lucky Baccarat, Bac Bo, Dragon Tiger, Top Card, and Super Andar Bahar. According to the provider, these checks "
                 "can be performed directly through the Evolution BackOffice using the Opposite Betting Search tool.\n\n"
                 "As a result, no formal investigation was carried out by Evolution's Risk Team for this request.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Applies specifically to Baccarat, Lucky Baccarat, Bac Bo, Dragon Tiger, Top Card, and Super Andar Bahar on Evolution.",
@@ -271,13 +249,13 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Escalated",
             default_escalated_to="Provider",
             default_issue_summary="Opposite Betting Check",
-            default_reasoning="The operator requested an opposite betting check for Player [Player ID]. Escalated to provider.",
+            default_reasoning="Escalated opposite betting check for Player [Player ID] to provider.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We have escalated your opposite betting check request for Player [Player ID] to the game provider "
                 "and will keep you updated as soon as we receive their response.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Double-check if the game is on Evolution's excluded list before escalating. Use Internal Player ID with the provider.",
@@ -298,18 +276,15 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Zero-Bet Round with Payout (Free Spins)",
-            default_reasoning=(
-                "Operator questioned a round with 0 wager followed by a payout. "
-                "Confirmed this is expected behavior caused by the game's built-in Free Spins bonus mechanic."
-            ),
+            default_reasoning="Zero-wager payout caused by the game's built-in Free Spins mechanic.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We reviewed the game mechanics and round logs for the reported session and can confirm this occurred because "
                 "the game features a built-in Free Spins mechanic during rounds. Under these rules, bonus rounds are triggered "
                 "without an associated wager amount (recorded as 0), and any resulting winnings are credited normally.\n\n"
                 "Please find the screenshot of the game rules attached for your reference.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Attach a screenshot of the in-game rules explaining the Free Spins mechanic for clarity.",
@@ -327,17 +302,14 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Round Irregularity — Corrected by Provider",
-            default_reasoning=(
-                "Provider confirmed a table/dealer error occurred during round [Round ID] and their team corrected "
-                "the settlement to match the proper outcome."
-            ),
+            default_reasoning="Provider confirmed and corrected table/dealer error on round [Round ID].",
             response_template=(
-                "Hello, Team,\n\n"
-                "Thank you for your patience.\n\n"
+                "Hello Team!\n"
+                "Thank you for reaching out.\n\n"
                 "We received an update from the provider regarding the reported round. They confirmed that during the game round "
                 "an error occurred on the table, which has since been corrected by their relevant team so that the game resolved "
                 "in accordance with the proper outcome. No further action is required.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Ensure both sides agree on the final settlement before marking the case Closed.",
@@ -355,12 +327,9 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Waiting on operator",
             default_escalated_to="",
             default_issue_summary="Round Check - Balance Discrepancy",
-            default_reasoning=(
-                "Player claims a lower credit/balance than expected on round [Round ID]. "
-                "Provided chronological wager/result sequence and operator request/response payloads for wallet verification."
-            ),
+            default_reasoning="Sent wager/result sequence and operator payloads for round [Round ID]; waiting on operator.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "Please find the round history below for your reference:\n"
                 "[Round History Screenshot]\n\n"
@@ -371,7 +340,7 @@ def get_initial_scenarios() -> list[Scenario]:
                 "4. [Step 4 — Result call details & final balance]\n\n"
                 "Please find the request and response payloads attached/below for your review. Could you please check on your end "
                 "how these transactions were processed and confirm whether everything is in order on your side?\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(
@@ -396,18 +365,15 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Rollback Reason Inquiry",
-            default_reasoning=(
-                "Operator asked why a rollback occurred on round [Round ID]. "
-                "Logs show wager/round requests timed out on the operator side, causing the provider to cancel and trigger a rollback."
-            ),
+            default_reasoning="Rollback caused by operator-side wager timeouts on round [Round ID].",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We checked the transaction logs for round [Round ID] and confirmed that the rollback occurred because the initial "
                 "transaction requests were not accepted in time due to timeouts on your side. As a result, the provider canceled "
                 "the round and issued a rollback to return the wager amount.\n\n"
                 "Please find the operator request and response logs attached for your reference.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Read both the original transaction and the rollback row logs. If a rollback fails to complete, escalate immediately.",
@@ -425,19 +391,16 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Game Launch Failure — Auth / Session Snag",
-            default_reasoning=(
-                "Launch attempt for [Game] failed during user authentication (getAccount). "
-                "Internal tests under similar conditions succeeded, indicating an isolated occurrence."
-            ),
+            default_reasoning="Isolated getAccount auth error on [Game] launch; internal tests passed.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We checked the logs for this launch attempt and confirmed that an error was returned during the request. "
                 "From what we saw, it may be related to a user authentication error when starting the game—meaning the launch ran "
                 "into a snag while verifying the player session before the game finished opening. Since the games worked properly "
                 "under similar conditions in our tests, this appears to have been an isolated occurrence during those launch attempts.\n\n"
                 "Please try launching it again and let us know if the issue persists so we can check further.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Verify both launchGame and getAccount tabs in Search Game Launch. Check if other players/operators are affected.",
@@ -455,17 +418,14 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Waiting on provider",
             default_escalated_to="Provider",
             default_issue_summary="Game Launch Failure — Game Unavailable",
-            default_reasoning=(
-                "Launch logs for [Game] confirm session initialization failed because the game/table is currently "
-                "unavailable on the provider side. Escalated to provider."
-            ),
+            default_reasoning="[Game] unavailable on provider side; escalated to provider.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We reviewed the logs for the reported game launch failure ([Game]) and confirmed that the session could not be "
                 "initialized because the game is currently unavailable. We are checking with the provider regarding this and will "
                 "keep you updated on any developments.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Check Teams announcements & provider emails for scheduled maintenance first. Escalate as general incident if >= 3 operators are affected.",
@@ -486,18 +446,16 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Game Launch Failure — Player Connection",
-            default_reasoning=(
-                "Provider confirmed no server-side errors on their end and attributed the launch failure to the player's "
-                "local connection/browser environment."
-            ),
+            default_reasoning="Provider confirmed no server errors; issue is on player connection/browser side.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
+                "Thank you for reaching out.\n\n"
                 "Please find the provider's update below regarding the reported game launch issue.\n\n"
                 "They have checked the issue on their end and confirmed that no issues were identified on their side. "
                 "As the player appears to be experiencing connection-related issues, we kindly recommend performing standard "
                 "troubleshooting steps (such as clearing the browser cache and cookies, restarting the browser, or trying a "
                 "different browser/network) and attempting to access the game again.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Always check if launch succeeded for other players of the same operator to corroborate isolated client connectivity.",
@@ -515,16 +473,13 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Solved by me",
             default_escalated_to="",
             default_issue_summary="Game Launch Failure — Suspended Account",
-            default_reasoning=(
-                "Launch logs for Player [Player ID] show session initialization failed because the player account "
-                "is currently flagged as suspended."
-            ),
+            default_reasoning="Launch failed because Player [Player ID] account is flagged as suspended.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "Upon reviewing the logs for the reported game launch failure (Player [Player ID]), we observed that the session "
                 "could not be initialized because the associated player account is currently flagged as suspended.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Confirm the suspension status in Backoffice Player Overview / launchGame logs before replying.",
@@ -542,18 +497,15 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Game Launch Geo-Restriction Check ([Region])",
-            default_reasoning=(
-                "Tested [Game] launch under the reported conditions for [Region] via VPN / testing environment "
-                "and confirmed actual accessibility status."
-            ),
+            default_reasoning="Tested [Game] from [Region] and confirmed accessibility status.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We tested the reported games ([Game]) under the described conditions from [Region]. "
                 "During our verification, [Verification Result — e.g., the titles loaded normally with no domain blocks / the titles are unavailable due to an active regional restriction].\n\n"
                 "If specific players continue to experience difficulties, please share their Player IDs, ISP details, and any "
                 "error screenshots so we can investigate further.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Use authorized VPN / testing credentials only. Remember to record exact region/country tested.",
@@ -571,12 +523,13 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Waiting on operator",
             default_escalated_to="",
             default_issue_summary="Initial Triage — Missing Investigation References",
-            default_reasoning="Acknowledged operator report and requested missing identifiers needed to start log investigation.",
+            default_reasoning="Requested missing investigation details from operator.",
             response_template=(
-                "Hello, Team,\n\n"
-                "Thank you for letting us know. I understand this affects your players, and I'm looking into it now.\n\n"
+                "Hello Team!\n"
+                "Thank you for reaching out.\n\n"
+                "I understand this affects your players, and I'm looking into it now. "
                 "To investigate quickly, could you please send me: [Missing Details — e.g., the game name and ID, a player/round/session reference, the exact time and time zone, and any error message or screenshot]?\n\n"
-                "I'll update you as soon as I have findings.\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Ask for all missing details ONCE in a single clear message. Having at least one of Player/Round/Session ID is usually enough to start.",
@@ -597,15 +550,15 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Information only",
             default_escalated_to="",
             default_issue_summary="Production IP Whitelisting Request",
-            default_reasoning="Provided Games Valley's official production IP addresses for operator firewall/whitelisting configuration.",
+            default_reasoning="Sent Games Valley production IP addresses for whitelisting.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "Please find our production IP addresses below for your configuration:\n"
                 "* 3.69.67.23\n"
                 "* 18.198.6.26\n"
                 "* 3.113.109.139\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip="Standard approved production IPs for Games Valley whitelisting.",
@@ -623,16 +576,13 @@ def get_initial_scenarios() -> list[Scenario]:
             default_actions_taken="Escalated",
             default_escalated_to="Internal Team (Alex / Genimir / Pedro)",
             default_issue_summary="Internal Escalation — Technical Review Required",
-            default_reasoning=(
-                "Initial L1 checks completed. Issue requires specialized internal access / configuration review "
-                "outside L1 support scope; escalated to Internal Team."
-            ),
+            default_reasoning="Outside L1 scope; escalated to internal team.",
             response_template=(
-                "Hello, Team,\n\n"
+                "Hello Team!\n"
                 "Thank you for reaching out.\n\n"
                 "We have reviewed the initial details and escalated this case to our internal technical team for further "
                 "investigation. We will keep you updated as soon as we have any news.\n\n"
-                "Please let us know if you need any further assistance!\n\n"
+                "Please let us know if you need any further assistance!\n"
                 "Best regards."
             ),
             runbook_tip=(

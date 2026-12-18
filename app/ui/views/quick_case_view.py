@@ -7,6 +7,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -43,6 +44,7 @@ from app.config import (
     WHY_UNRESOLVED_OPTIONS,
     YES_NO_NA_OPTIONS,
     YES_NO_OPTIONS,
+    normalize_escalated_to,
 )
 from app.db.database import Database
 from app.db.models import AppSettings, CaseRecord, Scenario, SheetCaseRow
@@ -78,6 +80,12 @@ from app.ui.motion import (
 from app.ui.theme import get_tokens
 from app.ui.widgets.ai_extract_dialog import AIExtractDialog
 from app.ui.widgets.escalation_dialog import EscalationDialog
+from app.ui.widgets.flow_layout import (
+    FlowLayout,
+    SplitFlowLayout,
+    make_flow_group,
+    make_inline_group,
+)
 from app.ui.widgets.guardrail_banner import GuardrailBanner
 from app.ui.widgets.variable_bar import VariableBar
 
@@ -118,7 +126,10 @@ class _ScenarioRowWidget(QFrame):
 
         self._title_lbl = QLabel(scenario.title)
         self._title_lbl.setWordWrap(True)
-        text_col.addWidget(self._title_lbl)
+        self._title_lbl.setMinimumWidth(0)
+        self._title_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self._title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.MinimumExpanding)
+        text_col.addWidget(self._title_lbl, 1)
 
         meta_row = QHBoxLayout()
         meta_row.setSpacing(6)
@@ -126,17 +137,19 @@ class _ScenarioRowWidget(QFrame):
             scenario.category, ("#939BAE", "rgba(147,155,174,0.14)")
         )
         cat_pill = QLabel(scenario.category)
+        cat_pill.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         cat_pill.setStyleSheet(
             f"background-color: {cat_bg}; color: {cat_fg}; border-radius: 4px; "
-            "padding: 1px 6px; font-size: 10.5px; font-weight: 600;"
+            "padding: 2px 6px; font-size: 10.5px; font-weight: 600;"
         )
-        meta_row.addWidget(cat_pill)
+        meta_row.addWidget(cat_pill, 0, Qt.AlignmentFlag.AlignVCenter)
 
         code_lbl = QLabel(scenario.code)
         code_lbl.setProperty("mono", True)
+        code_lbl.setMinimumWidth(0)
+        code_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         code_lbl.setStyleSheet(f"color: {t['hint']}; font-size: 10.5px; background: transparent;")
-        meta_row.addWidget(code_lbl)
-        meta_row.addStretch()
+        meta_row.addWidget(code_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
         text_col.addLayout(meta_row)
 
         outer.addLayout(text_col, 1)
@@ -218,6 +231,16 @@ class _ScenarioRowWidget(QFrame):
             self._apply_row_style()
         super().mouseReleaseEvent(event)
 
+    def preferred_height_for_width(self, row_width: int) -> int:
+        """Compute exact item height so multi-line scenario titles never clip vertically."""
+        text_w = max(110, row_width - 60)
+        font = self._title_lbl.font()
+        font.setPixelSize(13)
+        font.setWeight(font.Weight.DemiBold)
+        fm = QFontMetrics(font)
+        rect = fm.boundingRect(0, 0, text_w, 1000, Qt.TextFlag.TextWordWrap, self.scenario.title)
+        return max(66, rect.height() + 56)
+
     def _on_star(self) -> None:
         if self.scenario.id is not None:
             self.starToggled.emit(self.scenario.id, not self.scenario.starred)
@@ -249,6 +272,8 @@ class QuickCaseView(QWidget):
         self._initialized = False
         self._is_dirty = False
         self._was_followup_visible = False
+        self._last_ai_ticket_id = ""
+        self._last_ai_case_date = ""
         self._ai_provider_override: AIProvider | None = None
         self._polish_worker: AIWorker | None = None
         self._pre_polish_conclusion: str | None = None
@@ -270,31 +295,32 @@ class QuickCaseView(QWidget):
         root.setSpacing(0)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setHandleWidth(1)
+        splitter.setHandleWidth(4)
+        splitter.setChildrenCollapsible(False)
+        self.splitter = splitter
+        splitter.splitterMoved.connect(lambda *_: self._relayout_scenario_rows())
         root.addWidget(splitter)
 
-        # ── Left Pane: Scenario Picker (~32%) ──
+        # ── Left Pane: Scenario Picker (~30%) ──
         left = QFrame()
         left.setObjectName("ScenarioPane")
-        left.setMinimumWidth(260)
-        left.setMaximumWidth(400)
+        left.setMinimumWidth(205)
+        left.setMaximumWidth(380)
         left_l = QVBoxLayout(left)
-        left_l.setContentsMargins(12, 12, 12, 12)
+        left_l.setContentsMargins(10, 10, 10, 10)
         left_l.setSpacing(8)
 
-        hdr = QHBoxLayout()
-        hdr.setSpacing(6)
+        hdr = SplitFlowLayout(margin=0, h_spacing=6, v_spacing=5)
         sc_title = QLabel("Scenarios")
         sc_title.setProperty("role", "pageTitle")
-        hdr.addWidget(sc_title)
-
         self.scenario_count_lbl = QLabel("0")
         self.scenario_count_lbl.setProperty("mono", True)
         self.scenario_count_lbl.setProperty("role", "hint")
-        hdr.addWidget(self.scenario_count_lbl)
-        hdr.addStretch()
+        title_grp = make_inline_group(sc_title, self.scenario_count_lbl, spacing=5)
+        hdr.addWidget(title_grp)
 
-        self.blank_btn = QPushButton("+ Blank Case")
+        self.blank_btn = QPushButton("+ Blank")
+        self.blank_btn.setToolTip("Start a blank case")
         self.blank_btn.clicked.connect(self._on_blank_case_clicked)
         hdr.addWidget(self.blank_btn)
         left_l.addLayout(hdr)
@@ -302,20 +328,20 @@ class QuickCaseView(QWidget):
         search_row = QHBoxLayout()
         search_row.setSpacing(6)
         self.search_input = QLineEdit()
+        self.search_input.setMinimumWidth(0)
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setPlaceholderText("Search scenarios... (Ctrl+K, Enter applies)")
+        self.search_input.setPlaceholderText("Search scenarios... (Ctrl+K)")
         self.search_input.textChanged.connect(self._render_scenario_list)
         self.search_input.returnPressed.connect(self._apply_top_filtered_scenario)
         search_row.addWidget(self.search_input, 1)
         left_l.addLayout(search_row)
 
-        # Category filter chips (2 compact rows so nothing clips at 280px)
-        cats_grid = QGridLayout()
-        cats_grid.setSpacing(4)
+        # Category filter chips (responsive FlowLayout — never clips chip text)
+        cats_flow = FlowLayout(margin=0, h_spacing=4, v_spacing=4)
         self._cat_group = QButtonGroup(self)
         self._cat_group.setExclusive(True)
         cats = ["All", "Starred", "Round", "Launch", "Fraud", "Escalation", "General"]
-        for idx, cat in enumerate(cats):
+        for cat in cats:
             btn = QPushButton(cat)
             btn.setCheckable(True)
             btn.setProperty("chip", True)
@@ -323,12 +349,13 @@ class QuickCaseView(QWidget):
                 btn.setChecked(True)
             btn.clicked.connect(lambda checked, c=cat: self._select_category(c))
             self._cat_group.addButton(btn)
-            cats_grid.addWidget(btn, idx // 4, idx % 4)
-        left_l.addLayout(cats_grid)
+            cats_flow.addWidget(btn)
+        left_l.addLayout(cats_flow)
 
         self.scenario_list = QListWidget()
         self.scenario_list.setObjectName("ScenarioList")
         self.scenario_list.setSpacing(2)
+        self.scenario_list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.scenario_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scenario_list.itemClicked.connect(self._on_scenario_item_clicked)
         self.scenario_list.itemActivated.connect(self._on_scenario_item_clicked)
@@ -338,25 +365,31 @@ class QuickCaseView(QWidget):
 
         # ── Right Pane: Active Case Form + Sticky Footer (~68%) ──
         right = QWidget()
+        right.setMinimumWidth(0)
         right_l = QVBoxLayout(right)
         right_l.setContentsMargins(0, 0, 0, 0)
         right_l.setSpacing(0)
 
-        # Scrollable workspace body
+        # Scrollable workspace body (strictly conforms to viewport width, zero horizontal clipping)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setMinimumWidth(0)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body = QWidget()
+        body.setMinimumWidth(0)
+        body.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         body_l = QVBoxLayout(body)
-        body_l.setContentsMargins(16, 14, 16, 16)
+        body_l.setContentsMargins(14, 12, 14, 16)
         body_l.setSpacing(10)
 
-        # 1. Top Case Header Bar
-        top_hdr = QHBoxLayout()
-        top_hdr.setSpacing(10)
+        # 1. Top Case Header Bar (title left + actions right on wide screens, wraps cleanly when narrow)
+        top_hdr = SplitFlowLayout(margin=0, h_spacing=10, v_spacing=6)
         self.active_title_lbl = QLabel("Quick Case")
         self.active_title_lbl.setProperty("role", "pageTitle")
         self.active_title_lbl.setWordWrap(True)
-        top_hdr.addWidget(self.active_title_lbl, 1)
+        self.active_title_lbl.setMinimumWidth(0)
+        self.active_title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        top_hdr.addWidget(self.active_title_lbl)
 
         self.ai_autofill_btn = QPushButton("AI Auto-Fill")
         self.ai_autofill_btn.setProperty("chip", True)
@@ -364,9 +397,8 @@ class QuickCaseView(QWidget):
             "Extract fields, scenario & draft from Teams text, analyst context, and/or screenshots (Ctrl+Shift+A)"
         )
         self.ai_autofill_btn.clicked.connect(self.open_ai_extract_dialog)
-        top_hdr.addWidget(self.ai_autofill_btn)
 
-        # Live / Practice segmented toggle
+        # Live / Practice segmented toggle (kept together as one unit)
         self._type_group = QButtonGroup(self)
         self._type_group.setExclusive(True)
         self.btn_live = QPushButton("Live")
@@ -380,33 +412,7 @@ class QuickCaseView(QWidget):
         self._type_group.addButton(self.btn_practice)
         self.btn_live.clicked.connect(self._on_state_or_type_changed)
         self.btn_practice.clicked.connect(self._on_state_or_type_changed)
-        top_hdr.addWidget(self.btn_live)
-        top_hdr.addWidget(self.btn_practice)
-        body_l.addLayout(top_hdr)
-
-        # Dates & Team Member meta strip
-        meta_row = QHBoxLayout()
-        meta_row.setSpacing(10)
-
-        lbl_sd = QLabel("Shift Date:")
-        lbl_sd.setProperty("role", "fieldLabel")
-        self.shift_date_input = QLineEdit()
-        self.shift_date_input.setProperty("mono", True)
-        self.shift_date_input.setFixedWidth(104)
-        self.shift_date_input.textChanged.connect(self._refresh_guardrails)
-
-        lbl_cd = QLabel("Case Date:")
-        lbl_cd.setProperty("role", "fieldLabel")
-        self.case_date_input = QLineEdit()
-        self.case_date_input.setProperty("mono", True)
-        self.case_date_input.setFixedWidth(104)
-        self.case_date_input.textChanged.connect(self._refresh_guardrails)
-
-        lbl_sh = QLabel("Shift:")
-        lbl_sh.setProperty("role", "fieldLabel")
-        self.shift_badge_lbl = QLabel(self.settings.default_shift)
-        self.shift_badge_lbl.setProperty("mono", True)
-        self.shift_badge_lbl.setProperty("role", "hint")
+        type_seg = make_inline_group(self.btn_live, self.btn_practice, spacing=4)
 
         self.editing_badge_lbl = QLabel("")
         self.editing_badge_lbl.setProperty("mono", True)
@@ -415,16 +421,48 @@ class QuickCaseView(QWidget):
         self.case_status_pill = QLabel("Draft")
         self.case_status_pill.setProperty("mono", True)
 
-        meta_row.addWidget(lbl_sd)
-        meta_row.addWidget(self.shift_date_input)
-        meta_row.addWidget(lbl_cd)
-        meta_row.addWidget(self.case_date_input)
-        meta_row.addWidget(lbl_sh)
-        meta_row.addWidget(self.shift_badge_lbl)
-        meta_row.addWidget(self.editing_badge_lbl)
-        meta_row.addStretch()
-        meta_row.addWidget(self.case_status_pill)
-        body_l.addLayout(meta_row)
+        top_actions_grp = make_flow_group(
+            self.ai_autofill_btn,
+            type_seg,
+            self.editing_badge_lbl,
+            self.case_status_pill,
+            h_spacing=6,
+            v_spacing=5,
+        )
+        top_hdr.addWidget(top_actions_grp)
+        body_l.addLayout(top_hdr)
+
+        # Dates & Shift meta strip (dates left, Shift badge right)
+        meta_split = SplitFlowLayout(margin=0, h_spacing=10, v_spacing=5)
+
+        lbl_sd = QLabel("Shift Date:")
+        lbl_sd.setProperty("role", "fieldLabel")
+        self.shift_date_input = QLineEdit()
+        self.shift_date_input.setProperty("mono", True)
+        self.shift_date_input.setFixedWidth(98)
+        self.shift_date_input.textChanged.connect(self._refresh_guardrails)
+        sd_wrap = make_inline_group(lbl_sd, self.shift_date_input, spacing=5)
+
+        lbl_cd = QLabel("Case Date:")
+        lbl_cd.setProperty("role", "fieldLabel")
+        self.case_date_input = QLineEdit()
+        self.case_date_input.setProperty("mono", True)
+        self.case_date_input.setFixedWidth(98)
+        self.case_date_input.textChanged.connect(self._refresh_guardrails)
+        cd_wrap = make_inline_group(lbl_cd, self.case_date_input, spacing=5)
+
+        dates_grp = make_flow_group(sd_wrap, cd_wrap, h_spacing=10, v_spacing=5)
+
+        lbl_sh = QLabel("Shift:")
+        lbl_sh.setProperty("role", "fieldLabel")
+        self.shift_badge_lbl = QLabel(self.settings.default_shift)
+        self.shift_badge_lbl.setProperty("mono", True)
+        self.shift_badge_lbl.setProperty("role", "hint")
+        sh_wrap = make_inline_group(lbl_sh, self.shift_badge_lbl, spacing=5)
+
+        meta_split.addWidget(dates_grp)
+        meta_split.addWidget(sh_wrap)
+        body_l.addLayout(meta_split)
 
         # 2. Inline Runbook Reminder Strip
         self.reminder_strip = QFrame()
@@ -504,9 +542,11 @@ class QuickCaseView(QWidget):
         self.actions_combo.currentTextChanged.connect(self._refresh_guardrails)
 
         self.escalated_combo = QComboBox()
-        self.escalated_combo.setEditable(True)
+        self.escalated_combo.setEditable(False)
         self.escalated_combo.addItems(ESCALATED_TO_OPTIONS)
-        self.escalated_combo.lineEdit().setPlaceholderText("Leave empty if not escalated")
+        self.escalated_combo.setToolTip(
+            "Excel Column M: leave blank, 'Provider', or 'Internal Team (Alex / Genimir / Pedro)'"
+        )
         self.escalated_combo.currentTextChanged.connect(self._on_col_o_inputs_changed)
         self.escalated_combo.currentTextChanged.connect(self._refresh_guardrails)
 
@@ -520,22 +560,25 @@ class QuickCaseView(QWidget):
         mand_l.addLayout(grid)
         body_l.addWidget(self.mand_panel)
 
-        # 4. Column O Dual-Timestamp Builder
-        col_o_panel = QFrame()
-        col_o_panel.setProperty("panel", True)
-        col_o_l = QVBoxLayout(col_o_panel)
+        # 4. Column O Dual-Timestamp Builder (Live cases only — hidden for Practice)
+        self.col_o_panel = QFrame()
+        self.col_o_panel.setProperty("panel", True)
+        col_o_l = QVBoxLayout(self.col_o_panel)
         col_o_l.setContentsMargins(12, 10, 12, 12)
         col_o_l.setSpacing(8)
 
         col_o_hdr = QLabel("CURRENT TICKET SITUATION (COLUMN O — OPERATOR MSG & ACTION TIME)")
         col_o_hdr.setProperty("role", "sectionLabel")
+        col_o_hdr.setWordWrap(True)
         col_o_l.addWidget(col_o_hdr)
 
-        ts_row = QHBoxLayout()
-        ts_row.setSpacing(8)
+        # Row 1: Operator Msg Time + Action Time (wraps cleanly on ultra-narrow screens)
+        ts_flow = FlowLayout(margin=0, h_spacing=12, v_spacing=6)
 
-        # Operator msg time
-        op_col = QVBoxLayout()
+        op_wrap = QWidget()
+        op_wrap.setProperty("transparent", True)
+        op_col = QVBoxLayout(op_wrap)
+        op_col.setContentsMargins(0, 0, 0, 0)
         op_col.setSpacing(3)
         op_col.addWidget(self._field_label("OPERATOR MSG (BRT)"))
         op_h = QHBoxLayout()
@@ -546,19 +589,38 @@ class QuickCaseView(QWidget):
         self.op_time_input.setPlaceholderText("HH:MM")
         self.op_time_input.textChanged.connect(self._on_col_o_inputs_changed)
         self.op_now_btn = QPushButton("Now")
-        self.op_now_btn.setMinimumWidth(56)
+        self.op_now_btn.setMinimumWidth(52)
         self.op_now_btn.clicked.connect(self._set_op_time_now)
         op_h.addWidget(self.op_time_input)
         op_h.addWidget(self.op_now_btn)
         op_col.addLayout(op_h)
-        ts_row.addLayout(op_col)
+        ts_flow.addWidget(op_wrap)
 
-        # Stage pills
-        stg_col = QVBoxLayout()
-        stg_col.setSpacing(3)
-        stg_col.addWidget(self._field_label("STAGE / OUTCOME"))
-        stg_pills_row = QHBoxLayout()
-        stg_pills_row.setSpacing(4)
+        act_wrap = QWidget()
+        act_wrap.setProperty("transparent", True)
+        act_col = QVBoxLayout(act_wrap)
+        act_col.setContentsMargins(0, 0, 0, 0)
+        act_col.setSpacing(3)
+        act_col.addWidget(self._field_label("ACTION TIME (BRT)"))
+        act_h = QHBoxLayout()
+        act_h.setSpacing(4)
+        self.action_time_input = QLineEdit()
+        self.action_time_input.setProperty("mono", True)
+        self.action_time_input.setFixedWidth(68)
+        self.action_time_input.setPlaceholderText("HH:MM")
+        self.action_time_input.textChanged.connect(self._on_col_o_inputs_changed)
+        self.act_now_btn = QPushButton("Now")
+        self.act_now_btn.setMinimumWidth(52)
+        self.act_now_btn.clicked.connect(self._set_action_time_now)
+        act_h.addWidget(self.action_time_input)
+        act_h.addWidget(self.act_now_btn)
+        act_col.addLayout(act_h)
+        ts_flow.addWidget(act_wrap)
+        col_o_l.addLayout(ts_flow)
+
+        # Row 2: Stage / Outcome pills in a wrapping FlowLayout
+        col_o_l.addWidget(self._field_label("STAGE / OUTCOME"))
+        stg_flow = FlowLayout(margin=0, h_spacing=5, v_spacing=5)
         self._stage_group = QButtonGroup(self)
         self._stage_group.setExclusive(True)
         self._stage_buttons: dict[str, QPushButton] = {}
@@ -571,39 +633,18 @@ class QuickCaseView(QWidget):
             btn.clicked.connect(lambda checked, v=value: self._on_stage_clicked(v))
             self._stage_group.addButton(btn)
             self._stage_buttons[value] = btn
-            stg_pills_row.addWidget(btn)
-        stg_col.addLayout(stg_pills_row)
-        ts_row.addLayout(stg_col, 1)
-
-        # Action time
-        act_col = QVBoxLayout()
-        act_col.setSpacing(3)
-        act_col.addWidget(self._field_label("ACTION TIME (BRT)"))
-        act_h = QHBoxLayout()
-        act_h.setSpacing(4)
-        self.action_time_input = QLineEdit()
-        self.action_time_input.setProperty("mono", True)
-        self.action_time_input.setFixedWidth(68)
-        self.action_time_input.setPlaceholderText("HH:MM")
-        self.action_time_input.textChanged.connect(self._on_col_o_inputs_changed)
-        self.act_now_btn = QPushButton("Now")
-        self.act_now_btn.setMinimumWidth(56)
-        self.act_now_btn.clicked.connect(self._set_action_time_now)
-        act_h.addWidget(self.action_time_input)
-        act_h.addWidget(self.act_now_btn)
-        act_col.addLayout(act_h)
-        ts_row.addLayout(act_col)
-
-        col_o_l.addLayout(ts_row)
+            stg_flow.addWidget(btn)
+        col_o_l.addLayout(stg_flow)
 
         col_o_l.addWidget(self._field_label("EDITABLE PREVIEW (PASTED INTO COLUMN O)"))
         self.current_situation_input = QLineEdit()
+        self.current_situation_input.setMinimumWidth(0)
         self.current_situation_input.setProperty("mono", True)
         self.current_situation_input.setPlaceholderText("Operator (21:18) > Team > Resolved (21:24)")
         self.current_situation_input.textEdited.connect(self._on_col_o_manual_edit)
         self.current_situation_input.textChanged.connect(self._refresh_guardrails)
         col_o_l.addWidget(self.current_situation_input)
-        body_l.addWidget(col_o_panel)
+        body_l.addWidget(self.col_o_panel)
 
         # 5. Dynamic Template Variable Bar
         self.variable_bar = VariableBar()
@@ -872,8 +913,7 @@ class QuickCaseView(QWidget):
         self.guardrail_banner = GuardrailBanner()
         footer_l.addWidget(self.guardrail_banner)
 
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        btn_row = FlowLayout(margin=0, h_spacing=6, v_spacing=6, push_last_right=True)
 
         self.copy_reply_btn = QPushButton("Copy Reply")
         self.copy_reply_btn.setToolTip("Copy formal Conclusion text for Microsoft Teams")
@@ -906,18 +946,22 @@ class QuickCaseView(QWidget):
             self.esc_tpl_btn,
         ):
             b.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-            b.setMinimumHeight(34)
-
-        btn_row.addWidget(self.copy_reply_btn)
-        btn_row.addWidget(self.copy_excel_btn, 1)
-        btn_row.addWidget(self.copy_followup_btn)
-        btn_row.addWidget(self.save_case_btn)
-        btn_row.addWidget(self.esc_tpl_btn)
+            b.setMinimumHeight(32)
+            btn_row.addWidget(b)
         footer_l.addLayout(btn_row)
+
+        # Ensure every QComboBox / QLineEdit in the form can shrink smoothly without forcing horizontal overflow
+        for cb in right.findChildren(QComboBox):
+            cb.setMinimumWidth(0)
+            cb.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            cb.setMinimumContentsLength(5)
+        for le in right.findChildren(QLineEdit):
+            if le not in (self.shift_date_input, self.case_date_input, self.op_time_input, self.action_time_input):
+                le.setMinimumWidth(0)
 
         right_l.addWidget(self.sticky_footer)
         splitter.addWidget(right)
-        splitter.setSizes([315, 760])
+        splitter.setSizes([275, 760])
 
         self._refresh_icons()
 
@@ -925,7 +969,23 @@ class QuickCaseView(QWidget):
     def _field_label(text: str) -> QLabel:
         lbl = QLabel(text)
         lbl.setProperty("role", "fieldLabel")
+        lbl.setWordWrap(True)
+        lbl.setMinimumWidth(0)
         return lbl
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        self._relayout_scenario_rows()
+
+    def _relayout_scenario_rows(self) -> None:
+        if not hasattr(self, "scenario_list") or self.scenario_list.count() == 0:
+            return
+        avail_w = max(180, self.scenario_list.viewport().width() - 4)
+        for i in range(self.scenario_list.count()):
+            it = self.scenario_list.item(i)
+            w = self.scenario_list.itemWidget(it)
+            if it is not None and isinstance(w, _ScenarioRowWidget):
+                it.setSizeHint(QSize(0, w.preferred_height_for_width(avail_w)))
 
     # ── Theme & Icons ──────────────────────────────────────────────────────
 
@@ -1065,6 +1125,7 @@ class QuickCaseView(QWidget):
         selected_code = self._selected_scenario.code if self._selected_scenario else ""
         self.scenario_list.clear()
 
+        avail_w = max(195, self.scenario_list.viewport().width() - 6)
         shown = 0
         for sc in self._scenarios:
             if self._active_category == "Starred" and not sc.starred:
@@ -1081,7 +1142,7 @@ class QuickCaseView(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, sc.code)
             row_w = _ScenarioRowWidget(sc, sc.code == selected_code, self._theme)
             row_w.starToggled.connect(self._on_star_toggled)
-            item.setSizeHint(QSize(0, max(66, row_w.sizeHint().height() + 6)))
+            item.setSizeHint(QSize(0, row_w.preferred_height_for_width(avail_w)))
             self.scenario_list.addItem(item)
             self.scenario_list.setItemWidget(item, row_w)
 
@@ -1135,6 +1196,8 @@ class QuickCaseView(QWidget):
         self._selected_scenario = sc
         self._editing_case_id = None
         self._is_dirty = False
+        self._last_ai_ticket_id = ""
+        self._last_ai_case_date = ""
         self.editing_badge_lbl.hide()
         self.active_title_lbl.setText(sc.title)
         self._column_o_manual_override = False
@@ -1160,7 +1223,7 @@ class QuickCaseView(QWidget):
         try:
             self.case_state_combo.setCurrentText(sc.default_case_state)
             self.actions_combo.setCurrentText(sc.default_actions_taken)
-            self.escalated_combo.setCurrentText(sc.default_escalated_to)
+            self.escalated_combo.setCurrentText(normalize_escalated_to(sc.default_escalated_to))
             self.recorded_combo.setCurrentText("Yes")
 
             # Set Stage pill
@@ -1169,30 +1232,37 @@ class QuickCaseView(QWidget):
                 self._stage_buttons[stage].setChecked(True)
             self._rebuild_column_o()
 
-            # Templates & placeholders
+            # Templates & placeholders — always start clean when switching scenarios (no stale values carried over)
+            self._pre_polish_conclusion = None
+            self.ai_undo_polish_btn.hide()
             self._raw_issue_tpl = sc.default_issue_summary
             self._raw_reasoning_tpl = sc.default_reasoning
             self._raw_conclusion_tpl = sc.response_template
             placeholders = extract_placeholders(
                 self._raw_issue_tpl, self._raw_reasoning_tpl, self._raw_conclusion_tpl
             )
-            self.variable_bar.set_placeholders(placeholders, preserve_values=True)
+            self.variable_bar.clear_values()
+            self.variable_bar.set_placeholders(placeholders, preserve_values=False)
         finally:
             self._syncing_templates = False
 
         self._apply_template_variables(self.variable_bar.get_values())
 
-        # Optional technical defaults
-        if sc.default_provider:
-            self.provider_combo.setCurrentText(sc.default_provider)
-        if sc.default_where_sits:
-            self.where_sits_combo.setCurrentText(sc.default_where_sits)
+        # Optional technical defaults — reset cleanly to the newly selected scenario's defaults
+        self.provider_combo.setCurrentText(sc.default_provider)
+        self.where_sits_combo.setCurrentText(sc.default_where_sits)
         self.money_combo.setCurrentText("Yes" if sc.is_money_related else "No")
+        self.amount_eur_input.clear()
+        self.ops_affected_input.clear()
+        self.known_outcome_input.clear()
 
         # Follow-up defaults
         self.priority_combo.setCurrentText(sc.default_priority or "Normal")
+        self.escalate_now_combo.setCurrentText("No")
         self.why_unresolved_combo.setCurrentText(sc.default_why_unresolved)
         self.next_action_input.setText(sc.default_next_action)
+        self.fu_customer_combo.setCurrentText("No")
+        self.next_due_input.clear()
         self.last_updated_input.setText(current_last_updated_brt())
 
         self._is_dirty = False
@@ -1208,6 +1278,8 @@ class QuickCaseView(QWidget):
     def reset_blank_case(self, select_first: bool = False) -> None:
         self._editing_case_id = None
         self._is_dirty = False
+        self._last_ai_ticket_id = ""
+        self._last_ai_case_date = ""
         self.editing_badge_lbl.hide()
         self._column_o_manual_override = False
 
@@ -1307,7 +1379,7 @@ class QuickCaseView(QWidget):
             self.operator_combo.setCurrentText(case.operator_name)
             self.case_state_combo.setCurrentText(case.case_state)
             self.actions_combo.setCurrentText(case.actions_taken)
-            self.escalated_combo.setCurrentText(case.escalated_to)
+            self.escalated_combo.setCurrentText(normalize_escalated_to(case.escalated_to))
             self.recorded_combo.setCurrentText(case.recorded or "Yes")
 
             self._column_o_manual_override = True
@@ -1421,6 +1493,12 @@ class QuickCaseView(QWidget):
         self._column_o_manual_override = True
 
     def _rebuild_column_o(self) -> None:
+        if self.btn_practice.isChecked():
+            self.current_situation_input.blockSignals(True)
+            self.current_situation_input.setText("")
+            self.current_situation_input.blockSignals(False)
+            self._refresh_guardrails()
+            return
         text = build_column_o_situation(
             self.op_time_input.text(),
             self._current_stage(),
@@ -1475,6 +1553,16 @@ class QuickCaseView(QWidget):
         self._was_followup_visible = is_open
 
         animate_collapsible(
+            self.col_o_panel, is_live, duration_ms=175, animate=self._initialized
+        )
+        if not is_live:
+            self.current_situation_input.blockSignals(True)
+            self.current_situation_input.setText("")
+            self.current_situation_input.blockSignals(False)
+        elif not self.current_situation_input.text().strip() and not self._column_o_manual_override:
+            self._rebuild_column_o()
+
+        animate_collapsible(
             self.followup_panel, is_open, duration_ms=175, animate=self._initialized
         )
         self.copy_followup_btn.setEnabled(is_open)
@@ -1486,6 +1574,7 @@ class QuickCaseView(QWidget):
 
     def build_case_record(self) -> CaseRecord:
         vars_map = self.variable_bar.get_values()
+        is_practice = self.btn_practice.isChecked()
         return CaseRecord(
             id=self._editing_case_id,
             scenario_code=self._selected_scenario.code if self._selected_scenario else "",
@@ -1494,20 +1583,20 @@ class QuickCaseView(QWidget):
             shift=self.shift_badge_lbl.text().strip() or self.settings.default_shift,
             team_member=self.settings.team_member,
             ticket_id=self.ticket_id_input.text().strip(),
-            case_type="Practice" if self.btn_practice.isChecked() else "Live",
+            case_type="Practice" if is_practice else "Live",
             case_state=self.case_state_combo.currentText().strip(),
             operator_name=self.operator_combo.currentText().strip(),
             issue_summary=self.issue_summary_input.text().strip(),
             actions_taken=self.actions_combo.currentText().strip(),
             reasoning=self.reasoning_edit.toPlainText().strip(),
             conclusion=self.conclusion_edit.toPlainText().strip(),
-            escalated_to=self.escalated_combo.currentText().strip(),
+            escalated_to=normalize_escalated_to(self.escalated_combo.currentText()),
             recorded=self.recorded_combo.currentText().strip(),
-            current_situation=self.current_situation_input.text().strip(),
+            current_situation="" if is_practice else self.current_situation_input.text().strip(),
             estimated_resolution_time="",
-            operator_msg_time=self.op_time_input.text().strip(),
-            action_time=self.action_time_input.text().strip(),
-            situation_stage=self._current_stage(),
+            operator_msg_time="" if is_practice else self.op_time_input.text().strip(),
+            action_time="" if is_practice else self.action_time_input.text().strip(),
+            situation_stage="" if is_practice else self._current_stage(),
             provider=self.provider_combo.currentText().strip(),
             session_or_round_id_included=self.id_inc_combo.currentText().strip(),
             time_in_utc_included=self.utc_inc_combo.currentText().strip(),
@@ -1635,6 +1724,7 @@ class QuickCaseView(QWidget):
             self._scenarios,
             operators,
             providers,
+            db=self.db,
             theme=self._theme,
             provider_override=self._ai_provider_override,
             parent=self,
@@ -1645,6 +1735,25 @@ class QuickCaseView(QWidget):
                 apply_scenario=dlg.should_apply_scenario,
                 apply_context_texts=dlg.should_apply_context_texts,
             )
+
+    @staticmethod
+    def _normalize_case_date(raw: str) -> str:
+        text = (raw or "").strip()
+        if not text:
+            return ""
+        # Already DD/MM/YYYY
+        m_dmy = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$", text)
+        if m_dmy:
+            d, mo, y = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+            if 1 <= d <= 31 and 1 <= mo <= 12:
+                return f"{d:02d}/{mo:02d}/{y:04d}"
+        # ISO YYYY-MM-DD or YYYY/MM/DD (e.g. Backoffice Start Date: 2026-12-18)
+        m_ymd = re.match(r"^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$", text)
+        if m_ymd:
+            y, mo, d = int(m_ymd.group(1)), int(m_ymd.group(2)), int(m_ymd.group(3))
+            if 1 <= d <= 31 and 1 <= mo <= 12:
+                return f"{d:02d}/{mo:02d}/{y:04d}"
+        return ""
 
     def apply_ai_extraction(
         self,
@@ -1658,6 +1767,12 @@ class QuickCaseView(QWidget):
         scenario_applied = False
         texts_updated = False
 
+        # Start clean from any previous AI run (no stale scenario edits carried over)
+        self._pre_polish_conclusion = None
+        self.ai_undo_polish_btn.hide()
+        self.variable_bar.clear_values()
+        self.amount_eur_input.clear()
+
         sc_code = str(data.get("suggested_scenario_code", "") or "").strip()
         if apply_scenario and sc_code:
             if self.apply_scenario_by_code(sc_code):
@@ -1667,7 +1782,20 @@ class QuickCaseView(QWidget):
         ticket_id = str(data.get("ticket_id", "") or "").strip()
         if ticket_id:
             self.ticket_id_input.setText(ticket_id)
+            self._last_ai_ticket_id = ticket_id
             filled += 1
+        elif self._last_ai_ticket_id and self.ticket_id_input.text().strip() == self._last_ai_ticket_id:
+            self.ticket_id_input.clear()
+            self._last_ai_ticket_id = ""
+
+        case_date = self._normalize_case_date(str(data.get("case_date", "") or ""))
+        if case_date:
+            self.case_date_input.setText(case_date)
+            self._last_ai_case_date = case_date
+            filled += 1
+        elif self._last_ai_case_date and self.case_date_input.text().strip() == self._last_ai_case_date:
+            self.case_date_input.setText(current_shift_date_str())
+            self._last_ai_case_date = ""
 
         operator_name = str(data.get("operator_name", "") or "").strip()
         if operator_name:
@@ -1689,10 +1817,12 @@ class QuickCaseView(QWidget):
             self.actions_combo.setCurrentText(actions_taken)
             filled += 1
 
-        escalated_to = str(data.get("escalated_to", "") or "").strip()
+        escalated_to = normalize_escalated_to(str(data.get("escalated_to", "") or ""))
         if escalated_to:
             self.escalated_combo.setCurrentText(escalated_to)
             filled += 1
+        elif case_state == "Closed" and not scenario_applied:
+            self.escalated_combo.setCurrentText("")
 
         where_sits = str(data.get("where_issue_sits", "") or "").strip()
         if where_sits in WHERE_ISSUE_SITS_OPTIONS and where_sits:
@@ -1703,8 +1833,7 @@ class QuickCaseView(QWidget):
         if case_state == "Closed" and "Resolved" in self._stage_buttons:
             self._stage_buttons["Resolved"].setChecked(True)
         elif escalated_to:
-            low_esc = escalated_to.lower()
-            if "internal" in low_esc or any(n in low_esc for n in ("alex", "genimir", "pedro", "dev")):
+            if escalated_to == "Internal Team (Alex / Genimir / Pedro)":
                 if "Internal" in self._stage_buttons:
                     self._stage_buttons["Internal"].setChecked(True)
             elif "Provider" in self._stage_buttons:
@@ -1823,12 +1952,18 @@ class QuickCaseView(QWidget):
             return
 
         self._pre_polish_candidate = draft
+        learned_rules = (
+            self.db.list_learned_rules(active_only=True)
+            if self.settings.ai_use_sheet_memory
+            else []
+        )
         req = build_polish_reply_request(
             draft,
             issue_summary=self.issue_summary_input.text().strip(),
             case_state=self.case_state_combo.currentText().strip(),
             operator_name=self.operator_combo.currentText().strip(),
-            escalated_to=self.escalated_combo.currentText().strip(),
+            escalated_to=normalize_escalated_to(self.escalated_combo.currentText()),
+            learned_rules=learned_rules,
         )
 
         self.ai_polish_btn.setEnabled(False)

@@ -77,6 +77,8 @@ a = Analysis(
     ],
     hiddenimports=[
         "openpyxl",
+        "msal",
+        "requests",
         "PySide6.QtSvg",
     ],
     hookspath=[],

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from app.config import normalize_escalated_to
+
 
 @dataclass
 class Scenario:
@@ -148,9 +150,9 @@ class CaseRecord:
             self.actions_taken,
             self.reasoning,
             self.conclusion,
-            self.escalated_to,
+            normalize_escalated_to(self.escalated_to),
             self.recorded,
-            self.current_situation,
+            "" if self.case_type == "Practice" else self.current_situation,
             self.estimated_resolution_time,
         ]
 
@@ -196,6 +198,16 @@ class AppSettings:
     ai_cli_command: str = "agy --model gemini-4-hydrogen-low"
     ai_api_endpoint: str = ""
     ai_api_model: str = ""
+    ai_use_sheet_memory: bool = True
+    ai_notify_sheet_learning: bool = True
+    # Excel Online (Microsoft Graph read-only live sync)
+    excel_client_id: str = ""
+    excel_tenant_id: str = "common"  # common | organizations | <corporate-tenant-id>
+    excel_share_url: str = ""
+    excel_sheet_name: str = ""  # blank = auto-detect Case Log / Backlog Cases
+    excel_poll_enabled: bool = True
+    excel_poll_interval_sec: int = 30
+    excel_account_email: str = ""
 
 
 @dataclass
@@ -208,10 +220,68 @@ class SheetCaseRow:
     followup_check: str = ""
     reviewer_result: str = ""
     first_failed_check: str = ""
+    reviewer_notes: str = ""
+    links: list[tuple[str, str]] = field(default_factory=list)  # (column/field label, url)
 
     def has_sheet_alert(self) -> bool:
         fu = (self.followup_check or "").strip().lower()
         return bool(fu) and fu != "ok"
+
+
+@dataclass
+class KnowledgeCase:
+    """Indexed Backlog Cases record stored in SQLite for AI few-shot retrieval & delta learning."""
+
+    id: int | None = None
+    fingerprint: str = ""
+    excel_row_number: int = 0
+    shift_date: str = ""
+    ticket_id: str = ""
+    case_type: str = "Live"
+    case_state: str = "Closed"
+    operator_name: str = ""
+    provider: str = ""
+    issue_summary: str = ""
+    actions_taken: str = ""
+    reasoning: str = ""
+    conclusion: str = ""
+    escalated_to: str = ""
+    where_issue_sits: str = ""
+    current_situation: str = ""
+    reviewer_result: str = ""
+    first_failed_check: str = ""
+    reviewer_notes: str = ""
+    followup_check: str = ""
+    analyzed_by_ai: bool = False
+    synced_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+
+
+@dataclass
+class LearnedRule:
+    """Human-approved QA/workflow lesson learned from spreadsheet feedback & injected into AI prompts."""
+
+    id: int | None = None
+    title: str = ""
+    category: str = "QA"  # QA | Communication | Escalation | Workflow
+    rule_text: str = ""
+    source_summary: str = ""
+    active: bool = True
+    created_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+
+
+@dataclass
+class AIFeedbackRun:
+    """Audit history entry for an AI Sheet Learning run."""
+
+    id: int | None = None
+    ran_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+    source_label: str = ""
+    rows_analyzed: int = 0
+    summary: str = ""
+    new_scenarios_applied: int = 0
+    updated_scenarios_applied: int = 0
+    lookups_applied: int = 0
+    rules_applied: int = 0
 
 
 @dataclass

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -27,9 +28,13 @@ class VariableBar(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setProperty("panel", True)
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._theme = "dark"
         self._inputs: dict[str, QLineEdit] = {}
         self._required_keys: set[str] = set()
+        self._current_names: list[str] = []
+        self._cols = 3
         self._was_all_filled = False
 
         outer = QVBoxLayout(self)
@@ -61,6 +66,7 @@ class VariableBar(QFrame):
 
     def set_placeholders(self, names: list[str], preserve_values: bool = True) -> None:
         old = self.get_values() if preserve_values else {}
+        self._current_names = list(names)
 
         # Placeholders explicitly extracted from the active scenario template
         filtered_names = [n for n in names if "screenshot" not in n.lower()]
@@ -81,9 +87,9 @@ class VariableBar(QFrame):
                 w.deleteLater()
         self._inputs.clear()
 
-        cols = 3
-        for col in range(cols):
-            self._grid.setColumnStretch(col, 1)
+        cols = self._cols
+        for col in range(3):
+            self._grid.setColumnStretch(col, 1 if col < cols else 0)
 
         for idx, name in enumerate(merged):
             r = (idx // cols) * 2
@@ -95,9 +101,11 @@ class VariableBar(QFrame):
             lbl.setToolTip(name)
             lbl.setProperty("role", "fieldLabel")
             lbl.setMinimumWidth(0)
+            lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
 
             edit = QLineEdit()
             edit.setMinimumWidth(0)
+            edit.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             edit.setClearButtonEnabled(True)
             edit.setPlaceholderText(f"[{name}]" if is_req else f"[{name}] (optional)")
             if any(tok in name.lower() for tok in ("id", "time", "amount", "utc")):
@@ -112,6 +120,14 @@ class VariableBar(QFrame):
 
         self._was_all_filled = False
         self._update_field_states(animate_completion=False)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        w = self.width()
+        target_cols = 3 if w >= 520 else (2 if w >= 320 else 1)
+        if target_cols != self._cols:
+            self._cols = target_cols
+            self.set_placeholders(self._current_names, preserve_values=True)
 
     def get_values(self) -> dict[str, str]:
         return {k: inp.text().strip() for k, inp in self._inputs.items()}

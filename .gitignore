@@ -1,5 +1,6 @@
 # ── Personal / Company Confidential Files ──
 private/
+screenshot.png
 *.pdf
 *.csv
 *.xlsx
@@ -24,6 +25,7 @@ gv_scenarios_backup.json
 *.key
 *.pem
 *secret*
+*token_cache*
 
 # ── Python & Tooling Artifacts ──
 .venv/

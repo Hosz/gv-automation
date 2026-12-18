@@ -32,9 +32,10 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
   - Copia exatamente os blocos **`A–P`** (16 colunas obrigatórias), **`A–Z`** (com opcionais técnicos `Q–Z`) e **`AS–AZ`** (8 colunas de *Open-Case Follow-up*), **nunca atravessando a zona protegida de fórmulas/revisão (`AA–AR`)**.
 - **Guardrails de QA em Tempo Real:**
   - Detecta placeholders não preenchidos, campos obrigatórios vazios, caso envolvendo saldo/dinheiro sem escalação, incidente geral (`>= 3` operadores) sem escalação, regra de **5.000 EUR/USD em 30 dias** (Evolution), `Closed` com texto mencionando `waiting/pending`, vazamento de logs internos do provedor, promessas não confirmadas, insinuação de fraude e **tickets duplicados em aberto** na planilha sincronizada.
-- **Live Sheet View — Sincronização Somente-Leitura (`./sheet_sync/`):**
-  - Monitora automaticamente arquivos `.xlsx` ou `.csv` em `./sheet_sync/` usando `QFileSystemWatcher` (leitura em memória, sem travar nem alterar o arquivo original).
-  - Suporta também **Sync Clipboard** para colar linhas copiadas diretamente do Excel Online (`Ctrl+C`) e carregar qualquer linha aberta para o *Quick Case* em 1 clique.
+- **Live Sheet View — Sincronização Somente-Leitura (`./sheet_sync/` + Clipboard) & Ticket Details:**
+  - Monitora automaticamente arquivos `.xlsx` ou `.csv` em `./sheet_sync/` via `QFileSystemWatcher` (leitura 100% em memória, sem travar nem alterar o arquivo original) e suporta **Sync Clipboard** (`Ctrl+C` direto do Excel Online).
+  - **Painel Ticket Details (clique na linha ou duplo-clique para expandir):** exibe todas as informações completas do caso (`A–P`, `Q–Z`, `AS–AZ`, notas do revisor `AA–BB`) e extrai automaticamente **hyperlinks clicáveis** inseridos na planilha (`Insert Link` em `.xlsx`, fórmulas `=HYPERLINK(...)`, HTML do clipboard e URLs inline — ex. Evolution ServiceDesk) com botões **Open** e **Copy**.
+  - Interface totalmente **responsiva** (a partir de `800×600` para uso lado a lado com Teams/Excel Online), com headers alinhados e painéis adaptativos. *(A integração opcional Excel Online via Microsoft Graph permanece pronta no código atrás de `EXCEL_ONLINE_UI_ENABLED = False`.)*
 - **Triage & Runbook Assistant:**
   - Árvore interativa de diagnóstico por sintomas de log (*Game Launch*, *Game Round*, *Round Check*) com botão direto para aplicar o cenário sugerido.
   - **Conversor BRT ↔ UTC**, construtor de **First Reply (Step 0)**, cartão de **Política de Compartilhamento**, validador rápido da **regra 5k** e **Glossário pesquisável**.
@@ -46,7 +47,8 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
 - **Integração Nativa com Antigravity CLI (`agy`) e Subprocess CLIs:**
   - **AI Auto-Fill Multimodal (`Ctrl+Shift+A`):** aceita qualquer combinação de **mensagem do operador**, **notas/contexto livre do analista (PT ou EN)** e **prints/screenshots** (`Ctrl+V` direto do clipboard, botão *Paste Print*, seleção de arquivos ou *drag & drop* — isolados em diretório temporário somente-leitura via `--add-dir`). Extrai via `--json-schema` todos os IDs, operador, provedor, valores, horário BRT, cenário correspondente e, quando há contexto/prints de investigação, preenche também `Case State`, `Actions Taken`, `Escalated To`, `Reasoning` (Coluna K), `Next Action` e rascunho de `Conclusion` (Coluna L).
   - **AI Polish + Undo:** revisa a resposta de `Conclusion` em inglês formal N1 respeitando estritamente os guardrails (preserva placeholders/IDs, nunca vaza logs internos nem promete prazos), com botão **Undo** instantâneo.
-  - Execução assíncrona em `QThread` (sem travar a UI) + presets rápidos em *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`).
+  - **Retroalimentação Contínua & Memória da Planilha (`Ctrl+Shift+L`):** indexa automaticamente no SQLite cada atualização da planilha (`sheet_sync/` ou *Sync Clipboard*) sem gastar IA, injeta os casos aprovados (`Pass`) mais parecidos + regras de QA aprendidas no *AI Auto-Fill* e *AI Polish*, e oferece a janela **AI Sheet Learning** (com revisão/aprovação humana antes de salvar) para propor novos cenários recorrentes, refinar templates/dicas com base nos apontamentos do revisor (`Needs work`/`Fail`), criar regras de QA permanentes e normalizar operadores/provedores.
+  - Execução assíncrona em `QThread` (sem travar a UI) + presets rápidos em *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`) com salvamento automático no SQLite.
 
 ---
 
@@ -56,6 +58,7 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
 |---|---|
 | `Ctrl+K` | Focar busca instantânea de cenários no **Quick Case** (`Enter` aplica o 1º item) |
 | `Ctrl+Shift+A` | Abrir **AI Auto-Fill** para extrair campos/cenário de uma mensagem do Teams |
+| `Ctrl+Shift+L` | Abrir **AI Sheet Learning** para retroalimentar cenários, regras QA e lookups a partir da planilha |
 | `Ctrl+Enter` | Copiar linha formatada para o Excel Online (`A–P` ou `A–Z`) |
 | `Ctrl+Shift+Enter` | Copiar bloco *Open-Case Follow-up* (`AS–AZ`) |
 | `Ctrl+S` | Salvar / atualizar caso na **Shift Queue** |
@@ -181,9 +184,10 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
   - Copies exact **`A–P`** (16 mandatory columns), **`A–Z`** (with optional `Q–Z` technical block), and **`AS–AZ`** (8 *Open-Case Follow-up* columns) while **never touching the protected formula/reviewer zone (`AA–AR`)**.
 - **Real-Time QA Guardrails:**
   - Flags unfilled placeholders, missing mandatory fields, un-escalated money/balance cases, un-escalated general incidents (`>= 3` operators), **Evolution 5,000 EUR/USD 30-day threshold** checks, `Closed` cases with `waiting/pending` notes, internal provider log leaks, unconfirmed promises, fraud wording, and **duplicate open tickets** found in the synced spreadsheet.
-- **Live Sheet View — Read-Only Sync (`./sheet_sync/`):**
-  - Watches `./sheet_sync/` automatically for `.xlsx` or `.csv` exports via `QFileSystemWatcher` (pure in-memory read-only parsing — zero file locks or modifications).
-  - Includes **Sync Clipboard** to parse rows copied directly (`Ctrl+C`) from Excel Online and load any open row into *Quick Case* with one click.
+- **Live Sheet View — Read-Only Sync (`./sheet_sync/` + Clipboard) & Ticket Details:**
+  - Watches `./sheet_sync/` automatically for `.xlsx` or `.csv` exports via `QFileSystemWatcher` (100% in-memory read-only parsing — zero file locks or modifications) and supports **Sync Clipboard** (`Ctrl+C` directly from Excel Online).
+  - **Ticket Details Inspector (click any row or double-click to expand):** shows full ticket metadata (`A–P`, `Q–Z`, `AS–AZ`, reviewer QA checks `AA–BB`) and automatically extracts **clickable hyperlinks** from `.xlsx` cells (`Insert Link`), `=HYPERLINK(...)` formulas, clipboard HTML, and inline URLs (e.g., Evolution ServiceDesk) with 1-click **Open** and **Copy**.
+  - Fully **responsive desktop layout** (down to `800×600` for split-screen alongside Teams/Excel Online) with adaptive panes and aligned tab headers. *(Optional Microsoft Graph Excel Online live sync remains intact in code behind `EXCEL_ONLINE_UI_ENABLED = False`.)*
 - **Triage & Runbook Assistant:**
   - Interactive log-symptom diagnostic tree (*Game Launch*, *Game Round*, *Round Check*) that applies the suggested scenario directly to *Quick Case*.
   - **BRT ↔ UTC Converter**, **Quick First Reply (Step 0)** builder, **Share Policy** reference card, **Evolution 5k** calculator, and searchable **Company Glossary**.
@@ -195,7 +199,8 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
 - **Native Antigravity CLI (`agy`) & Subprocess AI Integration:**
   - **Multimodal AI Auto-Fill (`Ctrl+Shift+A`):** accepts any combination of **operator Teams message**, **free-form analyst notes/context (EN or PT)**, and **screenshots/prints** (`Ctrl+V` straight from clipboard, *Paste Print*, file picker, or drag & drop — isolated into a temporary read-only staging folder via `--add-dir`). Extracts IDs, operator, provider, amounts, BRT time, matching scenario, and — when investigation notes/prints are supplied — also drafts `Case State`, `Actions Taken`, `Escalated To`, `Reasoning` (Column K), `Next Action`, and guardrail-safe `Conclusion` (Column L).
   - **AI Polish + Undo:** refines the `Conclusion` reply into crisp, guardrail-safe formal L1 English (preserving all `[Placeholders]` and IDs, never leaking provider logs or promising timelines) with 1-click **Undo**.
-  - Non-blocking background execution via `QThread` + one-click presets in *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`).
+  - **Continuous AI Feedback & Sheet Memory (`Ctrl+Shift+L`):** automatically indexes synced spreadsheet updates into SQLite (zero AI cost), feeds the closest approved historical cases + active learned QA rules into *AI Auto-Fill* and *AI Polish*, and provides the human-in-the-loop **AI Sheet Learning** dialog to review & approve recurring new scenarios, template/tip refinements from reviewer feedback, permanent QA rules, and normalized operators/providers.
+  - Non-blocking background execution via `QThread` + one-click presets in *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`) with automatic SQLite persistence.
 
 ---
 
@@ -205,6 +210,7 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
 |---|---|
 | `Ctrl+K` | Focus instant scenario search in **Quick Case** (`Enter` applies the first match) |
 | `Ctrl+Shift+A` | Open **AI Auto-Fill** to extract fields & scenario from a Teams message |
+| `Ctrl+Shift+L` | Open **AI Sheet Learning** to review & apply new scenarios, QA rules, and lookups from the synced sheet |
 | `Ctrl+Enter` | Copy formatted Excel Online row (`A–P` or `A–Z`) |
 | `Ctrl+Shift+Enter` | Copy *Open-Case Follow-up* block (`AS–AZ`) |
 | `Ctrl+S` | Save / update case in **Shift Queue** |

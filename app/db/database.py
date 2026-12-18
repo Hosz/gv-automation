@@ -8,8 +8,21 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from app.config import DB_PATH, DEFAULT_OPERATORS, DEFAULT_PROVIDERS, DEFAULT_WATCH_DIR
-from app.db.models import AppSettings, CaseRecord, Scenario
+from app.config import (
+    DB_PATH,
+    DEFAULT_OPERATORS,
+    DEFAULT_PROVIDERS,
+    DEFAULT_WATCH_DIR,
+    normalize_escalated_to,
+)
+from app.db.models import (
+    AIFeedbackRun,
+    AppSettings,
+    CaseRecord,
+    KnowledgeCase,
+    LearnedRule,
+    Scenario,
+)
 
 
 class Database:
@@ -110,6 +123,53 @@ class Database:
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS sheet_knowledge (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fingerprint TEXT UNIQUE NOT NULL,
+                excel_row_number INTEGER NOT NULL DEFAULT 0,
+                shift_date TEXT NOT NULL DEFAULT '',
+                ticket_id TEXT NOT NULL DEFAULT '',
+                case_type TEXT NOT NULL DEFAULT 'Live',
+                case_state TEXT NOT NULL DEFAULT 'Closed',
+                operator_name TEXT NOT NULL DEFAULT '',
+                provider TEXT NOT NULL DEFAULT '',
+                issue_summary TEXT NOT NULL DEFAULT '',
+                actions_taken TEXT NOT NULL DEFAULT '',
+                reasoning TEXT NOT NULL DEFAULT '',
+                conclusion TEXT NOT NULL DEFAULT '',
+                escalated_to TEXT NOT NULL DEFAULT '',
+                where_issue_sits TEXT NOT NULL DEFAULT '',
+                current_situation TEXT NOT NULL DEFAULT '',
+                reviewer_result TEXT NOT NULL DEFAULT '',
+                first_failed_check TEXT NOT NULL DEFAULT '',
+                reviewer_notes TEXT NOT NULL DEFAULT '',
+                followup_check TEXT NOT NULL DEFAULT '',
+                analyzed_by_ai INTEGER NOT NULL DEFAULT 0,
+                synced_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS learned_rules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'QA',
+                rule_text TEXT NOT NULL,
+                source_summary TEXT NOT NULL DEFAULT '',
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_feedback_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ran_at TEXT NOT NULL,
+                source_label TEXT NOT NULL DEFAULT '',
+                rows_analyzed INTEGER NOT NULL DEFAULT 0,
+                summary TEXT NOT NULL DEFAULT '',
+                new_scenarios_applied INTEGER NOT NULL DEFAULT 0,
+                updated_scenarios_applied INTEGER NOT NULL DEFAULT 0,
+                lookups_applied INTEGER NOT NULL DEFAULT 0,
+                rules_applied INTEGER NOT NULL DEFAULT 0
+            );
             """
         )
         self.conn.commit()
@@ -178,6 +238,7 @@ class Database:
     def save_scenario(self, sc: Scenario) -> Scenario:
         if not sc.code.strip():
             sc.code = f"CUSTOM-{int(datetime.now().timestamp())}"
+        sc.default_escalated_to = normalize_escalated_to(sc.default_escalated_to)
         if sc.id is None:
             cur = self.conn.execute(
                 """
@@ -339,6 +400,7 @@ class Database:
     def save_case(self, case: CaseRecord) -> CaseRecord:
         now = datetime.now().isoformat(timespec="seconds")
         case.updated_at = now
+        case.escalated_to = normalize_escalated_to(case.escalated_to)
         if case.operator_name.strip():
             self.add_lookup_item("operator", case.operator_name.strip())
         if case.provider.strip():
@@ -497,10 +559,12 @@ class Database:
         raw = {r["key"]: r["value"] for r in rows}
         default_cli = "agy --model gemini-4-hydrogen-low"
         stored_cli = raw.get("ai_cli_command", default_cli)
+        upgraded_cli = False
         # Seamless upgrade for earlier DBs seeded with "gemini" when only `agy` is installed
         if stored_cli == "gemini" and shutil.which("gemini") is None and shutil.which("agy") is not None:
             stored_cli = default_cli
-        return AppSettings(
+            upgraded_cli = True
+        settings = AppSettings(
             team_member=raw.get("team_member", "Murilo Santos"),
             default_shift=raw.get("default_shift", "19:00-03:00"),
             theme=raw.get("theme", "dark"),
@@ -512,7 +576,29 @@ class Database:
             ai_cli_command=stored_cli,
             ai_api_endpoint=raw.get("ai_api_endpoint", ""),
             ai_api_model=raw.get("ai_api_model", ""),
+            ai_use_sheet_memory=raw.get("ai_use_sheet_memory", "1") == "1",
+            ai_notify_sheet_learning=raw.get("ai_notify_sheet_learning", "1") == "1",
+            excel_client_id=raw.get("excel_client_id", ""),
+            excel_tenant_id=raw.get("excel_tenant_id", "common") or "common",
+            excel_share_url=raw.get("excel_share_url", ""),
+            excel_sheet_name=raw.get("excel_sheet_name", ""),
+            excel_poll_enabled=raw.get("excel_poll_enabled", "1") == "1",
+            excel_poll_interval_sec=max(10, int(raw.get("excel_poll_interval_sec", "30") or "30")),
+            excel_account_email=raw.get("excel_account_email", ""),
         )
+        if upgraded_cli:
+            self.conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('ai_cli_command', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (stored_cli,),
+            )
+            self.conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('ai_enabled', '1') "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+            )
+            self.conn.commit()
+            settings.ai_enabled = True
+        return settings
 
     def save_settings(self, s: AppSettings) -> None:
         pairs = {
@@ -527,6 +613,15 @@ class Database:
             "ai_cli_command": s.ai_cli_command,
             "ai_api_endpoint": s.ai_api_endpoint,
             "ai_api_model": s.ai_api_model,
+            "ai_use_sheet_memory": "1" if s.ai_use_sheet_memory else "0",
+            "ai_notify_sheet_learning": "1" if s.ai_notify_sheet_learning else "0",
+            "excel_client_id": s.excel_client_id.strip(),
+            "excel_tenant_id": (s.excel_tenant_id or "common").strip(),
+            "excel_share_url": s.excel_share_url.strip(),
+            "excel_sheet_name": s.excel_sheet_name.strip(),
+            "excel_poll_enabled": "1" if s.excel_poll_enabled else "0",
+            "excel_poll_interval_sec": str(max(10, int(s.excel_poll_interval_sec or 30))),
+            "excel_account_email": s.excel_account_email.strip(),
         }
         for k, v in pairs.items():
             self.conn.execute(
@@ -534,3 +629,256 @@ class Database:
                 (k, v),
             )
         self.conn.commit()
+
+    # ── Sheet Knowledge Base & AI Feedback Loop ────────────────────────────
+
+    @staticmethod
+    def _row_to_knowledge(row: sqlite3.Row) -> KnowledgeCase:
+        return KnowledgeCase(
+            id=row["id"],
+            fingerprint=row["fingerprint"],
+            excel_row_number=row["excel_row_number"],
+            shift_date=row["shift_date"],
+            ticket_id=row["ticket_id"],
+            case_type=row["case_type"],
+            case_state=row["case_state"],
+            operator_name=row["operator_name"],
+            provider=row["provider"],
+            issue_summary=row["issue_summary"],
+            actions_taken=row["actions_taken"],
+            reasoning=row["reasoning"],
+            conclusion=row["conclusion"],
+            escalated_to=row["escalated_to"],
+            where_issue_sits=row["where_issue_sits"],
+            current_situation=row["current_situation"],
+            reviewer_result=row["reviewer_result"],
+            first_failed_check=row["first_failed_check"],
+            reviewer_notes=row["reviewer_notes"],
+            followup_check=row["followup_check"],
+            analyzed_by_ai=bool(row["analyzed_by_ai"]),
+            synced_at=row["synced_at"],
+        )
+
+    def sync_knowledge_cases(
+        self,
+        items: list[KnowledgeCase],
+        *,
+        replace_missing: bool = False,
+    ) -> tuple[int, int]:
+        """Upsert indexed spreadsheet rows into SQLite while preserving analyzed_by_ai flags.
+
+        Returns (total_indexed, new_or_changed_count).
+        """
+        existing_rows = self.conn.execute(
+            "SELECT fingerprint, analyzed_by_ai FROM sheet_knowledge"
+        ).fetchall()
+        existing_map: dict[str, int] = {r["fingerprint"]: int(r["analyzed_by_ai"]) for r in existing_rows}
+
+        now = datetime.now().isoformat(timespec="seconds")
+        seen_fps: set[str] = set()
+        new_or_changed = 0
+
+        for kc in items:
+            fp = kc.fingerprint.strip()
+            if not fp or fp in seen_fps:
+                continue
+            seen_fps.add(fp)
+            if fp in existing_map:
+                # Row unchanged — keep analyzed flag, refresh row number & synced timestamp
+                self.conn.execute(
+                    "UPDATE sheet_knowledge SET excel_row_number = ?, synced_at = ? WHERE fingerprint = ?",
+                    (kc.excel_row_number, now, fp),
+                )
+            else:
+                new_or_changed += 1
+                self.conn.execute(
+                    """
+                    INSERT INTO sheet_knowledge (
+                        fingerprint, excel_row_number, shift_date, ticket_id, case_type,
+                        case_state, operator_name, provider, issue_summary, actions_taken,
+                        reasoning, conclusion, escalated_to, where_issue_sits,
+                        current_situation, reviewer_result, first_failed_check,
+                        reviewer_notes, followup_check, analyzed_by_ai, synced_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """,
+                    (
+                        fp,
+                        kc.excel_row_number,
+                        kc.shift_date,
+                        kc.ticket_id,
+                        kc.case_type,
+                        kc.case_state,
+                        kc.operator_name,
+                        kc.provider,
+                        kc.issue_summary,
+                        kc.actions_taken,
+                        kc.reasoning,
+                        kc.conclusion,
+                        kc.escalated_to,
+                        kc.where_issue_sits,
+                        kc.current_situation,
+                        kc.reviewer_result,
+                        kc.first_failed_check,
+                        kc.reviewer_notes,
+                        kc.followup_check,
+                        now,
+                    ),
+                )
+
+        if replace_missing and seen_fps:
+            stale = [fp for fp in existing_map if fp not in seen_fps]
+            for fp in stale:
+                self.conn.execute("DELETE FROM sheet_knowledge WHERE fingerprint = ?", (fp,))
+
+        self.conn.commit()
+        total = self.count_knowledge_cases()
+        return total, new_or_changed
+
+    def list_knowledge_cases(self, *, only_unanalyzed: bool = False) -> list[KnowledgeCase]:
+        where = "WHERE analyzed_by_ai = 0" if only_unanalyzed else ""
+        rows = self.conn.execute(
+            f"SELECT * FROM sheet_knowledge {where} ORDER BY excel_row_number DESC, id DESC"
+        ).fetchall()
+        return [self._row_to_knowledge(r) for r in rows]
+
+    def count_knowledge_cases(self, *, only_unanalyzed: bool = False) -> int:
+        where = "WHERE analyzed_by_ai = 0" if only_unanalyzed else ""
+        cur = self.conn.execute(f"SELECT COUNT(*) AS cnt FROM sheet_knowledge {where}")
+        return int(cur.fetchone()["cnt"])
+
+    def mark_knowledge_analyzed(self, fingerprints: list[str] | None = None) -> int:
+        """Mark specific fingerprints (or all rows when None) as analyzed_by_ai = 1."""
+        if fingerprints is None:
+            cur = self.conn.execute("UPDATE sheet_knowledge SET analyzed_by_ai = 1 WHERE analyzed_by_ai = 0")
+            self.conn.commit()
+            return cur.rowcount
+        updated = 0
+        for fp in fingerprints:
+            cur = self.conn.execute(
+                "UPDATE sheet_knowledge SET analyzed_by_ai = 1 WHERE fingerprint = ?", (fp,)
+            )
+            updated += cur.rowcount
+        self.conn.commit()
+        return updated
+
+    # ── Learned QA Rules ───────────────────────────────────────────────────
+
+    @staticmethod
+    def _row_to_rule(row: sqlite3.Row) -> LearnedRule:
+        return LearnedRule(
+            id=row["id"],
+            title=row["title"],
+            category=row["category"],
+            rule_text=row["rule_text"],
+            source_summary=row["source_summary"],
+            active=bool(row["active"]),
+            created_at=row["created_at"],
+        )
+
+    def list_learned_rules(self, *, active_only: bool = False) -> list[LearnedRule]:
+        where = "WHERE active = 1" if active_only else ""
+        rows = self.conn.execute(
+            f"SELECT * FROM learned_rules {where} ORDER BY active DESC, id DESC"
+        ).fetchall()
+        return [self._row_to_rule(r) for r in rows]
+
+    def save_learned_rule(self, rule: LearnedRule) -> LearnedRule:
+        now = datetime.now().isoformat(timespec="seconds")
+        # Prevent exact duplicate titles (case-insensitive) by updating existing rule
+        existing = self.conn.execute(
+            "SELECT id FROM learned_rules WHERE LOWER(title) = LOWER(?)",
+            (rule.title.strip(),),
+        ).fetchone()
+        target_id = rule.id if rule.id is not None else (existing["id"] if existing else None)
+        if target_id is None:
+            rule.created_at = rule.created_at or now
+            cur = self.conn.execute(
+                """
+                INSERT INTO learned_rules (title, category, rule_text, source_summary, active, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rule.title.strip(),
+                    rule.category.strip() or "QA",
+                    rule.rule_text.strip(),
+                    rule.source_summary.strip(),
+                    int(rule.active),
+                    rule.created_at,
+                ),
+            )
+            rule.id = cur.lastrowid
+        else:
+            rule.id = int(target_id)
+            self.conn.execute(
+                """
+                UPDATE learned_rules
+                SET title = ?, category = ?, rule_text = ?, source_summary = ?, active = ?
+                WHERE id = ?
+                """,
+                (
+                    rule.title.strip(),
+                    rule.category.strip() or "QA",
+                    rule.rule_text.strip(),
+                    rule.source_summary.strip(),
+                    int(rule.active),
+                    rule.id,
+                ),
+            )
+        self.conn.commit()
+        return rule
+
+    def toggle_learned_rule(self, rule_id: int, active: bool) -> None:
+        self.conn.execute(
+            "UPDATE learned_rules SET active = ? WHERE id = ?", (int(active), rule_id)
+        )
+        self.conn.commit()
+
+    def delete_learned_rule(self, rule_id: int) -> None:
+        self.conn.execute("DELETE FROM learned_rules WHERE id = ?", (rule_id,))
+        self.conn.commit()
+
+    # ── AI Feedback Run History ────────────────────────────────────────────
+
+    def record_feedback_run(self, run: AIFeedbackRun) -> AIFeedbackRun:
+        run.ran_at = run.ran_at or datetime.now().isoformat(timespec="seconds")
+        cur = self.conn.execute(
+            """
+            INSERT INTO ai_feedback_runs (
+                ran_at, source_label, rows_analyzed, summary,
+                new_scenarios_applied, updated_scenarios_applied,
+                lookups_applied, rules_applied
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run.ran_at,
+                run.source_label,
+                run.rows_analyzed,
+                run.summary,
+                run.new_scenarios_applied,
+                run.updated_scenarios_applied,
+                run.lookups_applied,
+                run.rules_applied,
+            ),
+        )
+        run.id = cur.lastrowid
+        self.conn.commit()
+        return run
+
+    def list_feedback_runs(self, limit: int = 10) -> list[AIFeedbackRun]:
+        rows = self.conn.execute(
+            "SELECT * FROM ai_feedback_runs ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [
+            AIFeedbackRun(
+                id=r["id"],
+                ran_at=r["ran_at"],
+                source_label=r["source_label"],
+                rows_analyzed=r["rows_analyzed"],
+                summary=r["summary"],
+                new_scenarios_applied=r["new_scenarios_applied"],
+                updated_scenarios_applied=r["updated_scenarios_applied"],
+                lookups_applied=r["lookups_applied"],
+                rules_applied=r["rules_applied"],
+            )
+            for r in rows
+        ]
