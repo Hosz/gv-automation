@@ -451,3 +451,185 @@ def test_tactile_microinteractions_and_feedback(tmp_path: Path) -> None:
     db.close()
 
 
+def test_ai_cli_provider_agy_command_and_parsing() -> None:
+    """Verify agy print-mode argv building, JSON envelope parsing, and generic CLI fallback."""
+    import json
+
+    from app.services.ai.base import AIRequest
+    from app.services.ai.cli_provider import CLIAIProvider
+    from app.services.ai.tasks import (
+        TICKET_EXTRACTION_SCHEMA,
+        build_extract_ticket_request,
+        build_polish_reply_request,
+    )
+
+    agy = CLIAIProvider("agy -p --model gemini-4-hydrogen-low", timeout_seconds=30)
+    assert agy.is_agy()
+
+    req = build_extract_ticket_request(
+        "TechBridge (21:14): player 1462237 open round R-555 on Crazy Time, 5400 EUR Evolution",
+        scenarios=get_initial_scenarios(),
+        operators=["TechBridge", "HOCO"],
+        providers=["Evolution", "Pragmatic"],
+    )
+    cmd, stdin_data = agy.build_command_and_stdin(req)
+    assert stdin_data is None
+    assert cmd[0] == "agy"
+    assert cmd.count("-p") == 1
+    assert "--disable-slash-commands" in cmd
+    assert "--output-format" in cmd and "json" in cmd
+    assert "--json-schema" in cmd
+    assert "--print-timeout" in cmd and "30s" in cmd
+
+    # Parse real agy envelope format (even with leading status log line)
+    envelope = {
+        "conversation_id": "abc-123",
+        "status": "SUCCESS",
+        "response": '{"ticket_id":"Teams - TechBridge"}',
+        "duration_seconds": 2.4,
+        "structured_output": {
+            "ticket_id": "Teams - TechBridge",
+            "operator_name": "TechBridge",
+            "provider": "Evolution",
+            "player_id": "1462237",
+            "round_id": "R-555",
+            "game_name": "Crazy Time",
+            "amount_eur": "5400",
+            "money_involved": "Yes",
+            "operator_msg_time": "21:14",
+            "issue_summary": "Evolution legitimacy check above 5k",
+            "suggested_scenario_code": "FRD-EVO-OVER5K",
+            "confidence_note": "Extracted player, round, amount, and Evolution scenario.",
+        },
+        "usage": {"total_tokens": 900},
+    }
+    res = agy._parse_agy_output(0, f"Fetching...\n{json.dumps(envelope)}", "", 2.5, req)
+    assert res.ok
+    assert res.structured_output is not None
+    assert res.structured_output["suggested_scenario_code"] == "FRD-EVO-OVER5K"
+    assert res.duration_seconds == 2.4
+    assert res.raw_metadata["total_tokens"] == "900"
+
+    # Polish request must not include json_schema and uses text response from envelope
+    polish_req = build_polish_reply_request("hi team round checked ok thanks")
+    pcmd, _ = agy.build_command_and_stdin(polish_req)
+    assert "--json-schema" not in pcmd
+    pres = agy._parse_agy_output(
+        0,
+        json.dumps({"status": "SUCCESS", "response": "Hello, Team,\n\nEverything looks normal.\n\nBest regards."}),
+        "",
+        1.8,
+        polish_req,
+    )
+    assert pres.ok
+    assert "Hello, Team," in pres.text
+
+    # Generic non-agy CLI keeps stdin prompt piping
+    ollama = CLIAIProvider("ollama run llama3")
+    assert not ollama.is_agy()
+    ocmd, ostdin = ollama.build_command_and_stdin(AIRequest(task="polish_reply", user_input="hello"))
+    assert ocmd == ["ollama", "run", "llama3"]
+    assert ostdin is not None and "hello" in ostdin
+
+
+def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
+    """End-to-end headless UI test for AI Auto-Fill dialog and async AI Polish + Undo."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import time
+
+    from PySide6.QtWidgets import QApplication
+
+    from app.services.ai.base import AIProvider, AIRequest, AIResponse
+    from app.ui.main_window import MainWindow
+    from app.ui.widgets.ai_extract_dialog import AIExtractDialog
+
+    class _FakeAIProvider(AIProvider):
+        def is_available(self) -> bool:
+            return True
+
+        def run(self, request: AIRequest) -> AIResponse:
+            if request.task == "extract_ticket_fields":
+                return AIResponse(
+                    ok=True,
+                    text="{}",
+                    duration_seconds=0.4,
+                    structured_output={
+                        "ticket_id": "Teams - Nova Code",
+                        "operator_name": "TechBridge",
+                        "provider": "Evolution",
+                        "player_id": "1462237",
+                        "round_id": "R-99210",
+                        "game_name": "Crazy Time",
+                        "amount_eur": "5400",
+                        "money_involved": "Yes",
+                        "operator_msg_time": "21:14",
+                        "issue_summary": "Evolution Legitimacy Check (>5k)",
+                        "suggested_scenario_code": "FRD-EVO-OVER5K",
+                        "confidence_note": "Matched Evolution >5k legitimacy scenario.",
+                    },
+                    raw_metadata={"cli": "agy"},
+                )
+            return AIResponse(
+                ok=True,
+                text="Hello, Team,\n\nThank you for reaching out. We have escalated Player 1462237 to Evolution.\n\nBest regards.",
+                duration_seconds=0.3,
+                raw_metadata={"cli": "agy"},
+            )
+
+    app = QApplication.instance() or QApplication([])
+    db = Database(tmp_path / "ai_ui.db")
+    db.seed_if_empty(get_initial_scenarios())
+    win = MainWindow(db)
+    fake = _FakeAIProvider()
+    win.quick_case_view._ai_provider_override = fake
+    win.show()
+    app.processEvents()
+
+    # 1. Test AIExtractDialog async extraction + preview + Apply to Quick Case
+    dlg = AIExtractDialog(
+        win.settings,
+        win.quick_case_view._scenarios,
+        db.list_lookup_items("operator"),
+        db.list_lookup_items("provider"),
+        theme="dark",
+        provider_override=fake,
+        parent=win,
+    )
+    dlg.input_edit.setPlainText("TechBridge (21:14): player 1462237 Crazy Time round R-99210 5400 EUR")
+    dlg.start_extraction()
+    deadline = time.monotonic() + 5.0
+    while dlg.extracted_data is None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert dlg.extracted_data is not None
+    assert dlg.apply_btn.isEnabled()
+    filled = win.quick_case_view.apply_ai_extraction(dlg.extracted_data, apply_scenario=True)
+    assert filled >= 8
+    assert win.quick_case_view.ticket_id_input.text() == "Teams - Nova Code"
+    assert win.quick_case_view.operator_combo.currentText() == "TechBridge"
+    assert win.quick_case_view.variable_bar.get_values()["Player ID"] == "1462237"
+    assert win.quick_case_view.op_time_input.text() == "21:14"
+    assert win.quick_case_view.amount_eur_input.text() == "5400"
+    dlg.close()
+
+    # 2. Test async AI Polish + Undo restoration
+    original_reply = win.quick_case_view.conclusion_edit.toPlainText()
+    win.quick_case_view.polish_reply_with_ai()
+    deadline = time.monotonic() + 5.0
+    while not win.quick_case_view.ai_undo_polish_btn.isVisible() and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert win.quick_case_view.ai_undo_polish_btn.isVisible()
+    assert "escalated Player 1462237 to Evolution" in win.quick_case_view.conclusion_edit.toPlainText()
+
+    win.quick_case_view.undo_polish_reply()
+    assert win.quick_case_view.conclusion_edit.toPlainText() == original_reply
+    assert not win.quick_case_view.ai_undo_polish_btn.isVisible()
+
+    win.close()
+    db.close()
+
+
+
