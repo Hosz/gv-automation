@@ -528,6 +528,25 @@ def test_ai_cli_provider_agy_command_and_parsing() -> None:
     assert pres.ok
     assert "Hello, Team," in pres.text
 
+    # Test multimodal image staging flags (--add-dir + Attached Screenshots prompt section)
+    img_req = build_extract_ticket_request(
+        "",
+        scenarios=get_initial_scenarios(),
+        operators=["TechBridge"],
+        providers=["Evolution"],
+        analyst_context="Checked Backoffice: timeout + ISF on operator side, closing case.",
+        image_paths=["/tmp/fake_print.png"],
+    )
+    assert img_req.image_paths == ["/tmp/fake_print.png"]
+    icmd, _ = agy.build_command_and_stdin(
+        img_req,
+        staged_images=[Path("/tmp/stage/screenshot_1.png")],
+        add_dir=Path("/tmp/stage"),
+    )
+    assert "--add-dir" in icmd and "/tmp/stage" in icmd
+    assert "screenshot_1.png" in icmd[icmd.index("-p") + 1]
+    assert "Analyst Notes / Extra Context" in icmd[icmd.index("-p") + 1]
+
     # Generic non-agy CLI keeps stdin prompt piping
     ollama = CLIAIProvider("ollama run llama3")
     assert not ollama.is_agy()
@@ -569,7 +588,14 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
                         "operator_msg_time": "21:14",
                         "issue_summary": "Evolution Legitimacy Check (>5k)",
                         "suggested_scenario_code": "FRD-EVO-OVER5K",
-                        "confidence_note": "Matched Evolution >5k legitimacy scenario.",
+                        "case_state": "Pending",
+                        "actions_taken": "Waiting on provider",
+                        "escalated_to": "Evolution",
+                        "where_issue_sits": "Provider",
+                        "reasoning": "30-day cumulative net win exceeds 5,000 EUR; escalated to Evolution Risk Team.",
+                        "conclusion_draft": "",
+                        "next_action": "Follow up with Evolution after 24 hours",
+                        "confidence_note": "Matched Evolution >5k legitimacy scenario from context & screenshot.",
                     },
                     raw_metadata={"cli": "agy"},
                 )
@@ -589,7 +615,7 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
     win.show()
     app.processEvents()
 
-    # 1. Test AIExtractDialog async extraction + preview + Apply to Quick Case
+    # 1. Test AIExtractDialog with screenshot + analyst context (no operator message required!)
     dlg = AIExtractDialog(
         win.settings,
         win.quick_case_view._scenarios,
@@ -599,7 +625,11 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
         provider_override=fake,
         parent=win,
     )
-    dlg.input_edit.setPlainText("TechBridge (21:14): player 1462237 Crazy Time round R-99210 5400 EUR")
+    from app.ui.icons import APP_ICON_PNG
+
+    assert dlg.add_image_file(APP_ICON_PNG)
+    assert len(dlg.attached_images) == 1
+    dlg.context_edit.setPlainText("Checked Backoffice: 5400 EUR net win, escalated to Evolution.")
     dlg.start_extraction()
     deadline = time.monotonic() + 5.0
     while dlg.extracted_data is None and time.monotonic() < deadline:
@@ -608,13 +638,20 @@ def test_ai_autofill_and_polish_ui_flow(tmp_path: Path) -> None:
 
     assert dlg.extracted_data is not None
     assert dlg.apply_btn.isEnabled()
-    filled = win.quick_case_view.apply_ai_extraction(dlg.extracted_data, apply_scenario=True)
-    assert filled >= 8
+    filled = win.quick_case_view.apply_ai_extraction(
+        dlg.extracted_data,
+        apply_scenario=True,
+        apply_context_texts=True,
+    )
+    assert filled >= 10
     assert win.quick_case_view.ticket_id_input.text() == "Teams - Nova Code"
     assert win.quick_case_view.operator_combo.currentText() == "TechBridge"
     assert win.quick_case_view.variable_bar.get_values()["Player ID"] == "1462237"
     assert win.quick_case_view.op_time_input.text() == "21:14"
     assert win.quick_case_view.amount_eur_input.text() == "5400"
+    assert win.quick_case_view.case_state_combo.currentText() == "Pending"
+    assert "5,000 EUR" in win.quick_case_view.reasoning_edit.toPlainText()
+    assert "Evolution after 24 hours" in win.quick_case_view.next_action_input.text()
     dlg.close()
 
     # 2. Test async AI Polish + Undo restoration
