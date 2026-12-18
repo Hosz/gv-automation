@@ -399,8 +399,15 @@ class ScenariosSettingsView(QWidget):
 
         cl.addWidget(self._lbl("EXCEL ONLINE CLIPBOARD FORMAT"))
         self.prof_clip_mode = QComboBox()
-        self.prof_clip_mode.addItem("HTML Table + TSV (Excel Online Multi-line Safe)", "html_and_tsv")
-        self.prof_clip_mode.addItem("TSV Plain Text Only (RFC-4180 Quoted)", "tsv_only")
+        self.prof_clip_mode.addItem(
+            "TSV Values Only — Preserves Excel Table Formatting (Recommended)", "tsv_only"
+        )
+        self.prof_clip_mode.addItem(
+            "TSV Single-Line — Preserves Formatting & Flattens Cell Newlines", "tsv_single_line"
+        )
+        self.prof_clip_mode.addItem(
+            "HTML Table + TSV (Legacy — Use Ctrl+Shift+V in Excel to Keep Styles)", "html_and_tsv"
+        )
         idx = self.prof_clip_mode.findData(self.settings.clipboard_mode)
         if idx >= 0:
             self.prof_clip_mode.setCurrentIndex(idx)
@@ -561,10 +568,13 @@ class ScenariosSettingsView(QWidget):
         self._refresh_profile_summary()
 
     def _refresh_profile_summary(self) -> None:
-        clip_label = (
-            "HTML Table + TSV (Excel Online Multi-line Safe)"
-            if self.settings.clipboard_mode == "html_and_tsv"
-            else "TSV Plain Text Only"
+        clip_labels = {
+            "tsv_only": "TSV Values Only (Preserves Excel Table Styles)",
+            "tsv_single_line": "TSV Single-Line (Preserves Styles, Flat Newlines)",
+            "html_and_tsv": "HTML Table + TSV (Legacy)",
+        }
+        clip_label = clip_labels.get(
+            self.settings.clipboard_mode, "TSV Values Only (Preserves Excel Table Styles)"
         )
         self.summary_profile_lbl.setText(
             f"Team Member: {self.settings.team_member}\n"
@@ -816,7 +826,7 @@ class ScenariosSettingsView(QWidget):
     def _save_profile_settings(self) -> None:
         self.settings.team_member = self.prof_member.text().strip() or "Murilo Santos"
         self.settings.default_shift = self.prof_shift.currentText()
-        self.settings.clipboard_mode = str(self.prof_clip_mode.currentData() or "html_and_tsv")
+        self.settings.clipboard_mode = str(self.prof_clip_mode.currentData() or "tsv_only")
         self.settings.include_optional_on_copy = self.prof_inc_opt.isChecked()
         self.settings.sheet_watch_dir = self.prof_watch_dir.text().strip() or self.settings.sheet_watch_dir
         self.settings.ai_mode = str(self.ai_mode_combo.currentData() or "cli")

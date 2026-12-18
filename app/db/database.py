@@ -504,7 +504,7 @@ class Database:
             team_member=raw.get("team_member", "Murilo Santos"),
             default_shift=raw.get("default_shift", "19:00-03:00"),
             theme=raw.get("theme", "dark"),
-            clipboard_mode=raw.get("clipboard_mode", "html_and_tsv"),
+            clipboard_mode=raw.get("clipboard_mode", "tsv_only"),
             include_optional_on_copy=raw.get("include_optional_on_copy", "0") == "1",
             sheet_watch_dir=raw.get("sheet_watch_dir", str(DEFAULT_WATCH_DIR)),
             ai_enabled=raw.get("ai_enabled", "1") == "1",

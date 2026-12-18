@@ -188,7 +188,7 @@ class AppSettings:
     team_member: str = "Murilo Santos"
     default_shift: str = "19:00-03:00"
     theme: str = "dark"  # dark | light
-    clipboard_mode: str = "html_and_tsv"  # html_and_tsv | tsv_only
+    clipboard_mode: str = "tsv_only"  # tsv_only | tsv_single_line | html_and_tsv
     include_optional_on_copy: bool = False
     sheet_watch_dir: str = ""
     ai_enabled: bool = True
