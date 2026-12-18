@@ -1,0 +1,232 @@
+name: Release (Windows & Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version label for manual build (e.g. v0.2.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  test:
+    name: Test Suite (Linux Headless)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt6 headless system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libfontconfig1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python & dev dependencies
+        run: |
+          uv python install ${{ env.PYTHON_VERSION }}
+          uv sync --python ${{ env.PYTHON_VERSION }} --extra dev
+
+      - name: Run pytest suite
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: uv run --python ${{ env.PYTHON_VERSION }} pytest -v
+
+  build-linux:
+    name: Build Linux (x64)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="dev-${GITHUB_SHA::7}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Qt6 & PyInstaller build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libfontconfig1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python & build dependencies
+        run: |
+          uv python install ${{ env.PYTHON_VERSION }}
+          uv sync --python ${{ env.PYTHON_VERSION }} --extra build
+
+      - name: Build Linux standalone executable
+        run: uv run --python ${{ env.PYTHON_VERSION }} pyinstaller --clean --noconfirm packaging/gv-support-desk.spec
+
+      - name: Smoke-test frozen Linux binary
+        env:
+          QT_QPA_PLATFORM: offscreen
+          GV_SUPPORT_DATA_DIR: /tmp/gv-linux-smoke
+        run: |
+          rm -rf "$GV_SUPPORT_DATA_DIR"
+          ./dist/gv-support-desk --version
+          ./dist/gv-support-desk --smoke-check
+          test -f "$GV_SUPPORT_DATA_DIR/gv_support.db"
+
+      - name: Package Linux release archive (.tar.gz)
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          STAGE="dist/gv-support-desk-${TAG}-linux-x64"
+          mkdir -p "$STAGE"
+          cp dist/gv-support-desk "$STAGE/gv-support-desk"
+          cp app/ui/assets/app-icon.svg "$STAGE/app-icon.svg"
+          cp app/ui/assets/app-icon.png "$STAGE/app-icon.png"
+          cp scripts/install-linux.sh "$STAGE/install.sh"
+          chmod +x "$STAGE/gv-support-desk" "$STAGE/install.sh"
+          cp LICENSE README.md "$STAGE/"
+          tar -C dist -czf "dist/GV-Support-Desk-${TAG}-linux-x64.tar.gz" "gv-support-desk-${TAG}-linux-x64"
+          ls -lh "dist/GV-Support-Desk-${TAG}-linux-x64.tar.gz"
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist/GV-Support-Desk-*-linux-x64.tar.gz
+
+  build-windows:
+    name: Build Windows (x64)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } elseif ("${{ inputs.tag }}" -ne "") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "dev-$($env:GITHUB_SHA.Substring(0, 7))"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python & build dependencies
+        shell: pwsh
+        run: |
+          uv python install ${{ env.PYTHON_VERSION }}
+          uv sync --python ${{ env.PYTHON_VERSION }} --extra build
+
+      - name: Build Windows standalone executable
+        shell: pwsh
+        run: uv run --python ${{ env.PYTHON_VERSION }} pyinstaller --clean --noconfirm packaging/gv-support-desk.spec
+
+      - name: Smoke-test frozen Windows binary
+        shell: pwsh
+        run: |
+          $smokeDir = Join-Path $env:RUNNER_TEMP "gv-win-smoke"
+          if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:GV_SUPPORT_DATA_DIR = $smokeDir
+          $proc = Start-Process -FilePath ".\dist\GVSupportDesk.exe" -ArgumentList "--smoke-check" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "Windows smoke check failed with exit code $($proc.ExitCode)"
+          }
+          $dbFile = Join-Path $smokeDir "gv_support.db"
+          if (-not (Test-Path $dbFile)) {
+            throw "Windows smoke check succeeded but did not initialize $dbFile"
+          }
+          Write-Host "Windows smoke check OK ($dbFile created)"
+
+      - name: Prepare Windows release asset (.exe)
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $dst = "dist\GV-Support-Desk-$tag-windows-x64.exe"
+          Copy-Item "dist\GVSupportDesk.exe" $dst -Force
+          Get-Item $dst | Select-Object Name, Length
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/GV-Support-Desk-*-windows-x64.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-linux, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
+          body: |
+            ## Downloads
+
+            ### Windows (x64 — Portable)
+            1. Download **`GV-Support-Desk-${{ github.ref_name }}-windows-x64.exe`**.
+            2. Double-click to run — no Python installation required.
+            3. Local database and `sheet_sync/` folder are stored in `%LOCALAPPDATA%\GVSupportDesk\`.
+
+            ### Linux (x64 — Standalone + Desktop Menu Installer)
+            1. Download and extract **`GV-Support-Desk-${{ github.ref_name }}-linux-x64.tar.gz`**:
+               ```bash
+               tar -xzf GV-Support-Desk-${{ github.ref_name }}-linux-x64.tar.gz
+               cd gv-support-desk-${{ github.ref_name }}-linux-x64
+               ./install.sh
+               ```
+            2. Launch **GV Support Desk** directly from your desktop menu (KDE Kickoff / KRunner / GNOME Overview) or run `gv-support-desk`.
+            3. Local database and `sheet_sync/` folder are stored in `~/.local/share/gv-support-desk/`.
+
+            > **Optional AI Auto-Fill & AI Polish:** Requires the [Antigravity CLI (`agy`)](https://antigravity.google) available on your `PATH` (or another CLI configured in **Settings**).
