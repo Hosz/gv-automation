@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GV Support Desk — Application Icon Specification</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#dfe2ef",
+            "on-primary-fixed": "#002113",
+            "on-secondary-container": "#b2b5c1",
+            "surface-container-highest": "#333539",
+            "on-secondary-fixed": "#181c24",
+            "on-surface": "#e2e2e8",
+            "on-error": "#690005",
+            "secondary": "#c3c6d2",
+            "secondary-container": "#434751",
+            "outline-variant": "#3c4a42",
+            "on-surface-variant": "#bbcabf",
+            "slate-panel": "#161920",
+            "surface-container-high": "#282a2e",
+            "tertiary-fixed-dim": "#ffb3af",
+            "surface-variant": "#333539",
+            "on-tertiary": "#650911",
+            "crimson-guard": "#E05A5A",
+            "surface-bright": "#37393e",
+            "on-tertiary-fixed": "#410005",
+            "inverse-on-surface": "#2f3035",
+            "amber-caution": "#E5A93C",
+            "hairline-border": "#272C37",
+            "on-error-container": "#ffdad6",
+            "inverse-primary": "#006c49",
+            "surface-container": "#1e2024",
+            "primary-container": "#10b981",
+            "on-secondary": "#2c303a",
+            "raised-control": "#1E222B",
+            "on-secondary-fixed-variant": "#434751",
+            "off-white-ink": "#EDEFF4",
+            "on-tertiary-fixed-variant": "#842225",
+            "tertiary-fixed": "#ffdad7",
+            "on-background": "#e2e2e8",
+            "signal-emerald": "#10B981",
+            "sky-escalation": "#3B82F6",
+            "on-primary": "#003824",
+            "on-primary-container": "#00422b",
+            "error-container": "#93000a",
+            "primary-fixed-dim": "#4edea3",
+            "inverse-surface": "#e2e2e8",
+            "error": "#ffb4ab",
+            "obsidian-canvas": "#0F1115",
+            "signal-emerald-hover": "#0EA572",
+            "surface": "#111317",
+            "primary-fixed": "#6ffbbe",
+            "surface-container-low": "#1a1c20",
+            "tertiary-container": "#fc7c78",
+            "surface-container-lowest": "#0c0e12",
+            "on-primary-fixed-variant": "#005236",
+            "muted-slate-ink": "#939BAE",
+            "outline": "#86948a",
+            "surface-tint": "#4edea3",
+            "steel-hint-ink": "#646C7E",
+            "secondary-fixed-dim": "#c3c6d2",
+            "background": "#111317",
+            "on-tertiary-container": "#711419",
+            "surface-dim": "#111317",
+            "primary": "#4edea3",
+            "tertiary": "#ffb3af"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "12px",
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "space-xl": "24px",
+            "margin": "16px",
+            "gutter": "12px",
+            "space-lg": "16px"
+          },
+          "fontFamily": {
+            "mono-data": ["JetBrains Mono", "monospace"],
+            "headline-lg": ["Geist", "sans-serif"],
+            "body-md": ["Geist", "sans-serif"],
+            "body-md-medium": ["Geist", "sans-serif"],
+            "headline-md": ["Geist", "sans-serif"],
+            "label-sm": ["Geist", "sans-serif"]
+          },
+          "fontSize": {
+            "mono-data": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-md-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .blueprint-grid {
+      background-image:
+        linear-gradient(to right, rgba(39, 44, 55, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(39, 44, 55, 0.35) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-canvas text-off-white-ink font-body-md text-body-md antialiased min-h-screen flex flex-col">
+<!-- 1. Header: Compact technical title bar -->
+<header class="w-full bg-slate-panel border-b border-hairline-border px-space-xl py-space-md">
+<div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-sm">
+<div class="flex flex-col gap-space-xs">
+<h1 class="font-headline-lg text-headline-lg text-off-white-ink">
+          GV Support Desk — Application Icon
+        </h1>
+<p class="font-body-md text-body-md text-muted-slate-ink">
+          Desktop Launcher &amp; Window Brand Mark
+        </p>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="inline-flex items-center gap-2 px-space-md py-space-xs rounded-lg bg-raised-control border border-hairline-border font-mono-data text-mono-data text-signal-emerald">
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald"></span>
+          SVG / 512x512
+        </span>
+</div>
+</div>
+</header>
+<!-- Main Specification Canvas -->
+<main class="flex-1 w-full max-w-5xl mx-auto px-space-xl py-space-xl flex flex-col gap-space-lg">
+<!-- 2. Hero App Icon Stage -->
+<section aria-label="Hero App Icon Stage" class="w-full bg-slate-panel border border-hairline-border rounded-xl p-space-xl flex flex-col items-center justify-center relative blueprint-grid">
+<div class="w-full flex items-center justify-between mb-space-lg">
+<span class="font-label-sm text-label-sm text-steel-hint-ink uppercase">Master Brand Mark</span>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">viewBox="0 0 512 512"</span>
+</div>
+<div class="py-space-lg flex items-center justify-center">
+<!-- Primary 512x512 Inline Vector SVG -->
+<svg aria-label="GV Support Desk Application Icon" class="w-56 h-56 sm:w-64 sm:h-64" id="gv-master-icon" role="img" viewbox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<lineargradient id="keycap-surface" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#222731"></stop>
+<stop offset="100%" stop-color="#161920"></stop>
+</lineargradient>
+<lineargradient id="keycap-inner" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#1B1F27"></stop>
+<stop offset="100%" stop-color="#13161C"></stop>
+</lineargradient>
+</defs>
+<!-- Outer Squircle Keycap Frame -->
+<rect fill="url(#keycap-surface)" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<!-- Subtle 1px Top Bevel Highlight -->
+<path d="M 136 35 L 376 35 C 430 35 477 82 477 136" fill="none" opacity="0.65" stroke="#363D4C" stroke-linecap="round" stroke-width="2"></path>
+<!-- Inner Recessed Keycap Well -->
+<rect fill="url(#keycap-inner)" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<!-- Live NOC Signal Dot (Upper-Right Corner) -->
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<circle cx="388" cy="124" fill="none" opacity="0.35" r="22" stroke="#10B981" stroke-width="2"></circle>
+<!-- Geometric Symbol: Terminal Chevron + Angular GV Monogram -->
+<g transform="translate(0, 6)">
+<!-- Command-line Terminal Chevron Prompt (>) in Signal Emerald -->
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<!-- Stylized Angular "G" in Off-White -->
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<!-- Stylized Angular "V" in Off-White + Emerald Terminal Accent -->
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+</div>
+<div class="w-full flex items-center justify-between mt-space-lg pt-space-md border-t border-hairline-border">
+<span class="font-mono-data text-mono-data text-muted-slate-ink">Squircle Keycap • #1E222B / #161920</span>
+<span class="font-mono-data text-mono-data text-signal-emerald">NOC Signal Active</span>
+</div>
+</section>
+<!-- 3. Scale & Dock Context Preview -->
+<section aria-label="Scale and Dock Context Preview" class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
+<!-- Left Card: Scale Legibility Matrix -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg flex flex-col justify-between gap-space-lg">
+<div class="flex items-center justify-between border-b border-hairline-border pb-space-md">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Scale Legibility Matrix</h2>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">4x — 1x</span>
+</div>
+<div class="flex items-end justify-around py-space-lg gap-space-md">
+<!-- 128px -->
+<div class="flex flex-col items-center gap-space-sm">
+<div class="p-space-xs bg-obsidian-canvas border border-hairline-border rounded-lg flex items-center justify-center">
+<svg aria-label="128px icon preview" height="128" viewbox="0 0 512 512" width="128">
+<rect fill="#1E222B" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<rect fill="#161920" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<g transform="translate(0, 6)">
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+</div>
+<span class="font-mono-data text-mono-data text-muted-slate-ink">128px</span>
+</div>
+<!-- 64px -->
+<div class="flex flex-col items-center gap-space-sm">
+<div class="p-space-xs bg-obsidian-canvas border border-hairline-border rounded-lg flex items-center justify-center">
+<svg aria-label="64px icon preview" height="64" viewbox="0 0 512 512" width="64">
+<rect fill="#1E222B" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<rect fill="#161920" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<g transform="translate(0, 6)">
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+</div>
+<span class="font-mono-data text-mono-data text-muted-slate-ink">64px</span>
+</div>
+<!-- 32px -->
+<div class="flex flex-col items-center gap-space-sm">
+<div class="p-space-xs bg-obsidian-canvas border border-hairline-border rounded-lg flex items-center justify-center">
+<svg aria-label="32px icon preview" height="32" viewbox="0 0 512 512" width="32">
+<rect fill="#1E222B" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<rect fill="#161920" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<g transform="translate(0, 6)">
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+</div>
+<span class="font-mono-data text-mono-data text-muted-slate-ink">32px</span>
+</div>
+<!-- 16px -->
+<div class="flex flex-col items-center gap-space-sm">
+<div class="p-space-xs bg-obsidian-canvas border border-hairline-border rounded-lg flex items-center justify-center">
+<svg aria-label="16px icon preview" height="16" viewbox="0 0 512 512" width="16">
+<rect fill="#1E222B" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<rect fill="#161920" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<g transform="translate(0, 6)">
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+</div>
+<span class="font-mono-data text-mono-data text-muted-slate-ink">16px</span>
+</div>
+</div>
+<p class="font-body-md text-body-md text-steel-hint-ink">
+          Stroke weights remain legible down to 16px system tray and window titlebar contexts.
+        </p>
+</div>
+<!-- Right Card: Desktop Context Previews -->
+<div class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg flex flex-col justify-between gap-space-lg">
+<div class="flex items-center justify-between border-b border-hairline-border pb-space-md">
+<h2 class="font-headline-md text-headline-md text-off-white-ink">Desktop Context Previews</h2>
+<span class="font-mono-data text-mono-data text-steel-hint-ink">Linux / X11 &amp; Wayland</span>
+</div>
+<!-- Simulated Linux Desktop Launcher Dock -->
+<div class="flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm text-steel-hint-ink uppercase">Application Launcher Dock</span>
+<div class="bg-obsidian-canvas border border-hairline-border rounded-xl p-space-md flex items-center justify-center gap-space-md">
+<!-- Generic Utility Tile 1: Terminal -->
+<div class="w-10 h-10 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-muted-slate-ink">
+<span class="material-symbols-outlined text-[20px]">terminal</span>
+</div>
+<!-- Generic Utility Tile 2: Files -->
+<div class="w-10 h-10 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-muted-slate-ink">
+<span class="material-symbols-outlined text-[20px]">folder</span>
+</div>
+<!-- Active GV Support Desk Icon -->
+<div class="relative flex flex-col items-center">
+<div class="w-11 h-11 rounded-lg bg-raised-control border border-signal-emerald flex items-center justify-center p-0.5">
+<svg aria-label="GV Support Desk dock icon" class="w-full h-full" viewbox="0 0 512 512">
+<rect fill="#1E222B" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<rect fill="#161920" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<g transform="translate(0, 6)">
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+</div>
+<span class="w-1.5 h-1.5 rounded-full bg-signal-emerald mt-1"></span>
+</div>
+<!-- Generic Utility Tile 3: Network -->
+<div class="w-10 h-10 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-muted-slate-ink">
+<span class="material-symbols-outlined text-[20px]">lan</span>
+</div>
+<!-- Generic Utility Tile 4: Settings -->
+<div class="w-10 h-10 rounded-lg bg-raised-control border border-hairline-border flex items-center justify-center text-muted-slate-ink">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</div>
+</div>
+</div>
+<!-- Compact Application Sidebar Brand Header -->
+<div class="flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm text-steel-hint-ink uppercase">Sidebar Brand Header</span>
+<div class="bg-obsidian-canvas border border-hairline-border rounded-xl p-space-md flex items-center gap-space-md">
+<svg aria-label="GV Support Desk sidebar mark" class="w-9 h-9 shrink-0" viewbox="0 0 512 512">
+<rect fill="#1E222B" height="448" rx="104" stroke="#272C37" stroke-width="4" width="448" x="32" y="32"></rect>
+<rect fill="#161920" height="384" rx="76" stroke="#272C37" stroke-width="2" width="384" x="64" y="64"></rect>
+<circle cx="388" cy="124" fill="#10B981" r="14"></circle>
+<g transform="translate(0, 6)">
+<path d="M 118 192 L 176 250 L 118 308" fill="none" stroke="#10B981" stroke-linecap="square" stroke-linejoin="miter" stroke-width="26"></path>
+<path d="M 294 192 H 222 L 204 210 V 290 L 222 308 H 294 V 252 H 254" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+<path d="M 326 192 L 362 308 L 398 192" fill="none" stroke="#EDEFF4" stroke-linecap="square" stroke-linejoin="miter" stroke-width="24"></path>
+</g>
+</svg>
+<div class="flex flex-col">
+<span class="font-headline-md text-headline-md text-off-white-ink">GV Support Desk</span>
+<span class="font-body-md text-body-md text-muted-slate-ink">NOC &amp; L1 Support</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Icon Construction Spec -->
+<footer aria-label="Icon Construction Specification" class="bg-slate-panel border border-hairline-border rounded-xl p-space-lg grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-steel-hint-ink uppercase">Grid &amp; Safe Area</span>
+<p class="font-mono-data text-mono-data text-off-white-ink">512x512 master grid with generous optical margin</p>
+</div>
+<div class="flex flex-col gap-space-xs md:border-l md:border-hairline-border md:pl-space-lg">
+<span class="font-label-sm text-label-sm text-steel-hint-ink uppercase">Motif Breakdown</span>
+<p class="font-mono-data text-mono-data text-off-white-ink">Keycap frame, terminal chevron + GV geometric mark, active signal dot</p>
+</div>
+<div class="flex flex-col gap-space-xs md:border-l md:border-hairline-border md:pl-space-lg">
+<span class="font-label-sm text-label-sm text-steel-hint-ink uppercase">Export Targets</span>
+<p class="font-mono-data text-mono-data text-off-white-ink">SVG master, 512px / 256px / 64px / 32px PNGs</p>
+</div>
+</footer>
+</main>
+</body></html>

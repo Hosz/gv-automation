@@ -33,6 +33,14 @@
       "deviceType": "DESKTOP",
       "screenshotPath": ".stitch/designs/scenarios-settings.png",
       "htmlPath": ".stitch/designs/scenarios-settings.html"
+    },
+    {
+      "screenId": "2bfafee48a174904a5b1cd4d40a5addb",
+      "slug": "app-icon",
+      "title": "GV Support Desk \u2014 Application Icon Specification",
+      "deviceType": "DESKTOP",
+      "screenshotPath": ".stitch/designs/app-icon.png",
+      "htmlPath": ".stitch/designs/app-icon.html"
     }
   ],
   "designSystem": {
