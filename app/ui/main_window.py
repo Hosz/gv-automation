@@ -262,6 +262,7 @@ class MainWindow(QMainWindow):
 
     def _setup_shortcuts(self) -> None:
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self._shortcut_search)
+        QShortcut(QKeySequence("Ctrl+Shift+A"), self, activated=self._shortcut_ai_autofill)
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=self._shortcut_copy_excel)
         QShortcut(QKeySequence("Ctrl+Enter"), self, activated=self._shortcut_copy_excel)
         QShortcut(QKeySequence("Ctrl+Shift+Return"), self, activated=self._shortcut_copy_followup)
@@ -299,6 +300,10 @@ class MainWindow(QMainWindow):
     def _shortcut_search(self) -> None:
         self.switch_page(0)
         self.quick_case_view.focus_scenario_search()
+
+    def _shortcut_ai_autofill(self) -> None:
+        self.switch_page(0)
+        self.quick_case_view.open_ai_extract_dialog()
 
     def _shortcut_copy_excel(self) -> None:
         if self.stack.currentIndex() == 0:

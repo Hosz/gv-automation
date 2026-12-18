@@ -93,8 +93,8 @@ class ScenariosSettingsView(QWidget):
         self.tabs.addTab(self._build_lookups_tab(), "Operators && Providers")
         # ── Tab 3: Profile & Clipboard ──
         self.tabs.addTab(self._build_profile_tab(), "Profile && Clipboard")
-        # ── Tab 4: AI Connector (v2 Ready) ──
-        self.tabs.addTab(self._build_ai_tab(), "AI Connector (v2 Ready)")
+        # ── Tab 4: AI Connector (CLI / API) ──
+        self.tabs.addTab(self._build_ai_tab(), "AI Connector (CLI / API)")
 
     def _build_scenarios_tab(self) -> QWidget:
         tab = QWidget()
@@ -287,28 +287,22 @@ class ScenariosSettingsView(QWidget):
         ac_l.setContentsMargins(12, 10, 12, 10)
         ac_l.setSpacing(4)
         ac_hdr = QHBoxLayout()
-        ac_t = QLabel("Future AI Integration (v2 Ready)")
+        ac_t = QLabel("AI Connector (agy / CLI)")
         ac_t.setStyleSheet("font-weight: 600;")
-        ac_badge = QLabel("Planned / v2")
-        ac_badge.setStyleSheet(
-            "background-color: rgba(229,169,60,0.14); color: #E5A93C; "
-            "border-radius: 4px; padding: 2px 6px; font-size: 10.5px; font-weight: 600;"
-        )
+        self.summary_ai_badge = QLabel("CLI")
         ac_cfg = QPushButton("Configure")
         ac_cfg.setProperty("chip", True)
         ac_cfg.clicked.connect(lambda: self.tabs.setCurrentIndex(3))
         ac_hdr.addWidget(ac_t)
-        ac_hdr.addWidget(ac_badge)
+        ac_hdr.addWidget(self.summary_ai_badge)
         ac_hdr.addStretch()
         ac_hdr.addWidget(ac_cfg)
-        ac_desc = QLabel(
-            "Provider Mode: CLI Subprocess (gemini / claude / ollama) or HTTP API"
-        )
-        ac_desc.setProperty("mono", True)
-        ac_desc.setProperty("role", "hint")
-        ac_desc.setWordWrap(True)
+        self.summary_ai_desc = QLabel("")
+        self.summary_ai_desc.setProperty("mono", True)
+        self.summary_ai_desc.setProperty("role", "hint")
+        self.summary_ai_desc.setWordWrap(True)
         ac_l.addLayout(ac_hdr)
-        ac_l.addWidget(ac_desc)
+        ac_l.addWidget(self.summary_ai_desc)
 
         cards_row.addWidget(prof_card, 1)
         cards_row.addWidget(ai_card, 1)
@@ -457,14 +451,14 @@ class ScenariosSettingsView(QWidget):
         cl.setContentsMargins(16, 16, 16, 16)
         cl.setSpacing(10)
 
-        title = QLabel("AI Connector Architecture (v2 Ready)")
+        title = QLabel("AI Connector (Antigravity CLI & Subprocess Tools)")
         title.setProperty("role", "pageTitle")
         cl.addWidget(title)
 
         desc = QLabel(
-            "Pre-wired adapter layer in app/services/ai/ supporting both CLI subprocess tools "
-            "(gemini, claude, ollama, custom scripts) and HTTP API providers. "
-            "Configure your preferred mode now so v2 features (ticket auto-extraction & custom reply polishing) plug in seamlessly."
+            "Powers Quick Case 'AI Auto-Fill' (extracting Ticket ID, Operator, Player/Round ID, Game & Scenario "
+            "from raw Teams messages) and 'AI Polish' (guardrail-safe formal reply editing). "
+            "Native print-mode & JSON schema support is built-in for Antigravity CLI (agy)."
         )
         desc.setWordWrap(True)
         desc.setProperty("role", "pageSubtitle")
@@ -472,18 +466,38 @@ class ScenariosSettingsView(QWidget):
 
         cl.addWidget(self._lbl("CONNECTOR MODE"))
         self.ai_mode_combo = QComboBox()
-        self.ai_mode_combo.addItem("CLI Subprocess (gemini / claude / ollama)", "cli")
-        self.ai_mode_combo.addItem("HTTP API (Gemini / OpenAI-compatible / Ollama)", "api")
+        self.ai_mode_combo.addItem("CLI Subprocess (agy / gemini / claude / ollama)", "cli")
+        self.ai_mode_combo.addItem("HTTP API (v2 placeholder)", "api")
         idx = self.ai_mode_combo.findData(self.settings.ai_mode)
         if idx >= 0:
             self.ai_mode_combo.setCurrentIndex(idx)
         cl.addWidget(self.ai_mode_combo)
 
+        cl.addWidget(self._lbl("QUICK CLI PRESETS"))
+        preset_row = QHBoxLayout()
+        preset_row.setSpacing(5)
+        for label, cmd_str in [
+            ("agy (Hydrogen Fast)", "agy --model gemini-4-hydrogen-low"),
+            ("agy (Carbon)", "agy --model gemini-4-carbon-medium"),
+            ("agy (Neon)", "agy --model gemini-4-neon-medium"),
+            ("gemini", "gemini"),
+            ("claude", "claude"),
+            ("ollama", "ollama run llama3"),
+        ]:
+            pbtn = QPushButton(label)
+            pbtn.setProperty("chip", True)
+            pbtn.clicked.connect(
+                lambda checked, c=cmd_str, b=pbtn: self._apply_cli_preset(c, b)
+            )
+            preset_row.addWidget(pbtn)
+        preset_row.addStretch()
+        cl.addLayout(preset_row)
+
         cl.addWidget(self._lbl("CLI COMMAND (WHEN MODE = CLI)"))
         cli_row = QHBoxLayout()
         self.ai_cli_input = QLineEdit(self.settings.ai_cli_command)
         self.ai_cli_input.setProperty("mono", True)
-        self.ai_cli_input.setPlaceholderText("e.g. gemini or ollama run llama3")
+        self.ai_cli_input.setPlaceholderText("e.g. agy --model gemini-4-hydrogen-low")
         self.test_cli_btn = QPushButton("Test CLI on PATH")
         self.test_cli_btn.clicked.connect(self._test_ai_cli)
         cli_row.addWidget(self.ai_cli_input, 1)
@@ -501,12 +515,13 @@ class ScenariosSettingsView(QWidget):
         self.ai_endpoint_input.setPlaceholderText("https://generativelanguage.googleapis.com/...")
         self.ai_model_input = QLineEdit(self.settings.ai_api_model)
         self.ai_model_input.setProperty("mono", True)
-        self.ai_model_input.setPlaceholderText("gemini-2.5-flash")
+        self.ai_model_input.setPlaceholderText("gemini-4-hydrogen-low")
         cl.addWidget(self.ai_endpoint_input)
         cl.addWidget(self.ai_model_input)
 
         self.save_ai_btn = QPushButton("Save AI Connector Preferences")
         self.save_ai_btn.setProperty("variant", "primary")
+        self.save_ai_btn.setMinimumHeight(34)
         self.save_ai_btn.clicked.connect(self._save_profile_settings)
         cl.addWidget(self.save_ai_btn)
 
@@ -556,6 +571,32 @@ class ScenariosSettingsView(QWidget):
             f"Default Shift: {self.settings.default_shift}\n"
             f"Clipboard: {clip_label}"
         )
+        t = get_tokens(self._theme)
+        cmd = (self.settings.ai_cli_command or "").strip()
+        avail = CLIAIProvider(command=cmd).is_available() if self.settings.ai_mode == "cli" else False
+        if avail:
+            self.summary_ai_badge.setText("CLI Ready")
+            self.summary_ai_badge.setStyleSheet(
+                f"background-color: {t['accent_tint']}; color: {t['accent']}; "
+                f"border: 1px solid {t['accent_border']}; border-radius: 4px; "
+                "padding: 2px 6px; font-size: 10.5px; font-weight: 600;"
+            )
+        else:
+            self.summary_ai_badge.setText("Not Found")
+            self.summary_ai_badge.setStyleSheet(
+                f"background-color: {t['amber_bg']}; color: {t['amber']}; "
+                f"border: 1px solid {t['amber_border']}; border-radius: 4px; "
+                "padding: 2px 6px; font-size: 10.5px; font-weight: 600;"
+            )
+        self.summary_ai_desc.setText(
+            f"Command: {cmd or '(not set)'}\nQuick Case: AI Auto-Fill & AI Polish active"
+        )
+
+    def _apply_cli_preset(self, cmd_str: str, btn: QPushButton) -> None:
+        self.ai_cli_input.setText(cmd_str)
+        flash_button_confirm(btn, "Selected", kind="ok", duration_ms=900, theme=self._theme)
+        pulse_widget(self.ai_cli_input, "ok", self._theme, duration_ms=360, radius=6.0)
+        self._test_ai_cli()
 
     def _render_scenario_list(self) -> None:
         q = self.sc_filter.text().strip().lower()

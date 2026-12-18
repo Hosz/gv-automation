@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+import re
+from typing import Any
+
+import shiboken6
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -42,6 +46,9 @@ from app.config import (
 )
 from app.db.database import Database
 from app.db.models import AppSettings, CaseRecord, Scenario, SheetCaseRow
+from app.services.ai.base import AIProvider, AIResponse
+from app.services.ai.tasks import build_polish_reply_request
+from app.services.ai.worker import AIWorker, create_ai_provider
 from app.services.clipboard_excel import (
     build_excel_followup_rows,
     build_excel_main_rows,
@@ -69,6 +76,7 @@ from app.ui.motion import (
     shake_widget,
 )
 from app.ui.theme import get_tokens
+from app.ui.widgets.ai_extract_dialog import AIExtractDialog
 from app.ui.widgets.escalation_dialog import EscalationDialog
 from app.ui.widgets.guardrail_banner import GuardrailBanner
 from app.ui.widgets.variable_bar import VariableBar
@@ -241,6 +249,13 @@ class QuickCaseView(QWidget):
         self._initialized = False
         self._is_dirty = False
         self._was_followup_visible = False
+        self._ai_provider_override: AIProvider | None = None
+        self._polish_worker: AIWorker | None = None
+        self._pre_polish_conclusion: str | None = None
+        self._polish_dot_phase = 0
+        self._polish_dot_timer = QTimer(self)
+        self._polish_dot_timer.setInterval(340)
+        self._polish_dot_timer.timeout.connect(self._tick_polish_dots)
 
         self._build_ui()
         self.reload_data()
@@ -342,6 +357,14 @@ class QuickCaseView(QWidget):
         self.active_title_lbl.setProperty("role", "pageTitle")
         self.active_title_lbl.setWordWrap(True)
         top_hdr.addWidget(self.active_title_lbl, 1)
+
+        self.ai_autofill_btn = QPushButton("AI Auto-Fill")
+        self.ai_autofill_btn.setProperty("chip", True)
+        self.ai_autofill_btn.setToolTip(
+            "Extract Ticket ID, Operator, IDs & Scenario from a raw Teams message using AI CLI (Ctrl+Shift+A)"
+        )
+        self.ai_autofill_btn.clicked.connect(self.open_ai_extract_dialog)
+        top_hdr.addWidget(self.ai_autofill_btn)
 
         # Live / Practice segmented toggle
         self._type_group = QButtonGroup(self)
@@ -608,8 +631,25 @@ class QuickCaseView(QWidget):
         text_l.addWidget(self.reasoning_edit)
 
         conc_hdr = QHBoxLayout()
+        conc_hdr.setSpacing(6)
         conc_hdr.addWidget(self._field_label("CONCLUSION — REPLY FOR TEAMS & COLUMN L"))
         conc_hdr.addStretch()
+
+        self.ai_undo_polish_btn = QPushButton("Undo")
+        self.ai_undo_polish_btn.setProperty("chip", True)
+        self.ai_undo_polish_btn.setToolTip("Revert the last AI Polish change")
+        self.ai_undo_polish_btn.clicked.connect(self.undo_polish_reply)
+        self.ai_undo_polish_btn.hide()
+        conc_hdr.addWidget(self.ai_undo_polish_btn)
+
+        self.ai_polish_btn = QPushButton("AI Polish")
+        self.ai_polish_btn.setProperty("chip", True)
+        self.ai_polish_btn.setToolTip(
+            "Polish formal L1 English tone via AI CLI (guardrail-safe, preserves IDs & placeholders)"
+        )
+        self.ai_polish_btn.clicked.connect(self.polish_reply_with_ai)
+        conc_hdr.addWidget(self.ai_polish_btn)
+
         self.inline_copy_reply_btn = QPushButton("Copy Text")
         self.inline_copy_reply_btn.setProperty("chip", True)
         self.inline_copy_reply_btn.clicked.connect(self.copy_reply_for_teams)
@@ -904,6 +944,9 @@ class QuickCaseView(QWidget):
         set_button_base_icon(self.copy_excel_btn, make_icon("copy", t["accent_ink"], 14))
         set_button_base_icon(self.copy_followup_btn, make_icon("copy", t["amber"], 14))
         set_button_base_icon(self.save_case_btn, make_icon("save", t["ink"], 14))
+        set_button_base_icon(self.ai_autofill_btn, make_icon("spark", t["accent"], 13))
+        set_button_base_icon(self.ai_polish_btn, make_icon("spark", t["accent"], 13))
+        set_button_base_icon(self.ai_undo_polish_btn, make_icon("undo", t["muted"], 12))
         chevron = "chevron_down" if self.opt_toggle_btn.isChecked() else "chevron_right"
         self.opt_toggle_btn.setIcon(make_icon(chevron, t["muted"], 14))
 
@@ -1581,3 +1624,207 @@ class QuickCaseView(QWidget):
                 self.esc_tpl_btn, "Copied Esc.", kind="ok", duration_ms=1200, theme=self._theme
             )
             self.toastRequested.emit("Copied Escalation Template (Template 3) for Teams!", "ok")
+
+    # ── AI CLI Actions (Auto-Fill from Teams Msg + Polish Reply) ───────────
+
+    def open_ai_extract_dialog(self) -> None:
+        operators = self.db.list_lookup_items("operator")
+        providers = self.db.list_lookup_items("provider")
+        dlg = AIExtractDialog(
+            self.settings,
+            self._scenarios,
+            operators,
+            providers,
+            theme=self._theme,
+            provider_override=self._ai_provider_override,
+            parent=self,
+        )
+        if dlg.exec() and dlg.extracted_data is not None:
+            self.apply_ai_extraction(
+                dlg.extracted_data,
+                apply_scenario=dlg.should_apply_scenario,
+            )
+
+    def apply_ai_extraction(
+        self, data: dict[str, Any], *, apply_scenario: bool = True
+    ) -> int:
+        """Populate Quick Case fields from structured AI extraction JSON."""
+        filled = 0
+        scenario_applied = False
+
+        sc_code = str(data.get("suggested_scenario_code", "") or "").strip()
+        if apply_scenario and sc_code:
+            if self.apply_scenario_by_code(sc_code):
+                scenario_applied = True
+                filled += 1
+
+        ticket_id = str(data.get("ticket_id", "") or "").strip()
+        if ticket_id:
+            self.ticket_id_input.setText(ticket_id)
+            filled += 1
+
+        operator_name = str(data.get("operator_name", "") or "").strip()
+        if operator_name:
+            self.operator_combo.setCurrentText(operator_name)
+            filled += 1
+
+        provider = str(data.get("provider", "") or "").strip()
+        if provider:
+            self.provider_combo.setCurrentText(provider)
+            filled += 1
+
+        op_time = str(data.get("operator_msg_time", "") or "").strip()
+        if re.match(r"^\d{1,2}:\d{2}$", op_time):
+            self._column_o_manual_override = False
+            self.op_time_input.setText(op_time.zfill(5))
+            self._rebuild_column_o()
+            filled += 1
+
+        var_updates = [
+            ("Player ID", str(data.get("player_id", "") or "").strip()),
+            ("Round ID", str(data.get("round_id", "") or "").strip()),
+            ("Game", str(data.get("game_name", "") or "").strip()),
+        ]
+        vars_changed = False
+        for key, val in var_updates:
+            if val:
+                self.variable_bar.set_value(key, val, emit=False)
+                filled += 1
+                vars_changed = True
+        if vars_changed:
+            self._apply_template_variables(self.variable_bar.get_values())
+
+        amount_eur = str(data.get("amount_eur", "") or "").strip()
+        if amount_eur:
+            self.amount_eur_input.setText(amount_eur)
+            filled += 1
+
+        money_inv = str(data.get("money_involved", "") or "").strip()
+        if money_inv in ("Yes", "No"):
+            self.money_combo.setCurrentText(money_inv)
+            filled += 1
+
+        issue_summary = str(data.get("issue_summary", "") or "").strip()
+        if issue_summary and (not scenario_applied or not self.issue_summary_input.text().strip()):
+            self.issue_summary_input.setText(issue_summary)
+            filled += 1
+
+        if filled > 0:
+            self._is_dirty = True
+            self._update_case_status_pill()
+            self._refresh_guardrails()
+            flash_button_confirm(
+                self.ai_autofill_btn,
+                f"Filled {filled}",
+                kind="ok",
+                duration_ms=1350,
+                theme=self._theme,
+            )
+            pulse_widget(self.mand_panel, "ok", self._theme, duration_ms=440, radius=8.0)
+            pulse_widget(self.variable_bar, "ok", self._theme, duration_ms=440, radius=8.0)
+            if scenario_applied:
+                pulse_widget(self.text_panel, "ok", self._theme, duration_ms=440, radius=8.0)
+            sc_note = f" + scenario {sc_code}" if scenario_applied else ""
+            self.toastRequested.emit(f"AI Auto-Fill populated {filled} field(s){sc_note}!", "ok")
+        else:
+            self.toastRequested.emit("AI Auto-Fill did not detect any fields to populate.", "warn")
+        return filled
+
+    def _tick_polish_dots(self) -> None:
+        self._polish_dot_phase = (self._polish_dot_phase + 1) % 4
+        dots = "." * max(1, self._polish_dot_phase)
+        self.ai_polish_btn.setText(f"Polishing{dots}")
+
+    def polish_reply_with_ai(self) -> None:
+        if self._polish_worker is not None and self._polish_worker.isRunning():
+            return
+
+        draft = self.conclusion_edit.toPlainText().strip()
+        if not draft:
+            shake_widget(self.conclusion_edit, amplitude=4.5, duration_ms=240)
+            pulse_widget(self.conclusion_edit, "warn", self._theme, duration_ms=400, radius=6.0)
+            flash_button_confirm(
+                self.ai_polish_btn, "Empty Draft", kind="warn", duration_ms=1050, theme=self._theme
+            )
+            self.toastRequested.emit("Write or select a Conclusion reply draft first.", "warn")
+            return
+
+        provider = self._ai_provider_override or create_ai_provider(self.settings, timeout_seconds=45)
+        if not provider.is_available():
+            shake_widget(self.ai_polish_btn, amplitude=4.0, duration_ms=230)
+            flash_button_confirm(
+                self.ai_polish_btn, "CLI Missing", kind="warn", duration_ms=1200, theme=self._theme
+            )
+            self.toastRequested.emit(
+                "AI CLI not found on PATH — configure it in Scenarios & Settings > AI Connector.",
+                "warn",
+            )
+            return
+
+        self._pre_polish_candidate = draft
+        req = build_polish_reply_request(
+            draft,
+            issue_summary=self.issue_summary_input.text().strip(),
+            case_state=self.case_state_combo.currentText().strip(),
+            operator_name=self.operator_combo.currentText().strip(),
+            escalated_to=self.escalated_combo.currentText().strip(),
+        )
+
+        self.ai_polish_btn.setEnabled(False)
+        self._polish_dot_phase = 1
+        self.ai_polish_btn.setText("Polishing.")
+        self._polish_dot_timer.start()
+
+        self._polish_worker = AIWorker(provider, req, self)
+        self._polish_worker.completed.connect(self._on_polish_completed)
+        self._polish_worker.start()
+
+    def _on_polish_completed(self, response: AIResponse) -> None:
+        if not shiboken6.isValid(self):
+            return
+        self._polish_dot_timer.stop()
+        self.ai_polish_btn.setEnabled(True)
+        set_button_base_text(self.ai_polish_btn, "AI Polish")
+        self.ai_polish_btn.setText("AI Polish")
+
+        if not response.ok or not response.text.strip():
+            err = response.error or "AI CLI returned an empty reply."
+            flash_button_confirm(
+                self.ai_polish_btn, "AI Error", kind="warn", duration_ms=1300, theme=self._theme
+            )
+            self.toastRequested.emit(f"AI Polish failed: {err}", "error")
+            return
+
+        self._pre_polish_conclusion = getattr(self, "_pre_polish_candidate", None)
+        self.conclusion_edit.setPlainText(response.text.strip())
+        self.ai_undo_polish_btn.show()
+        self._refresh_guardrails()
+        pulse_widget(self.conclusion_edit, "ok", self._theme, duration_ms=460, radius=6.0)
+        flash_button_confirm(
+            self.ai_polish_btn, "Polished", kind="ok", duration_ms=1350, theme=self._theme
+        )
+        cli_lbl = response.raw_metadata.get("cli", "AI")
+        dur_lbl = f" ({response.duration_seconds:.1f}s)" if response.duration_seconds is not None else ""
+        self.toastRequested.emit(
+            f"Polished reply via {cli_lbl}{dur_lbl} — click Undo to revert.", "ok"
+        )
+
+    def undo_polish_reply(self) -> None:
+        if self._pre_polish_conclusion is None:
+            return
+        self.conclusion_edit.setPlainText(self._pre_polish_conclusion)
+        self._pre_polish_conclusion = None
+        self.ai_undo_polish_btn.hide()
+        self._refresh_guardrails()
+        pulse_widget(self.conclusion_edit, "info", self._theme, duration_ms=380, radius=6.0)
+        self.toastRequested.emit("Restored original reply draft.", "info")
+
+    def closeEvent(self, event) -> None:  # type: ignore[override]
+        self._polish_dot_timer.stop()
+        if self._polish_worker is not None and self._polish_worker.isRunning():
+            try:
+                self._polish_worker.completed.disconnect(self._on_polish_completed)
+            except RuntimeError:
+                pass
+            self._polish_worker.wait(500)
+        super().closeEvent(event)
