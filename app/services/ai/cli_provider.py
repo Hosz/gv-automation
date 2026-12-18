@@ -1,4 +1,4 @@
-"""CLI subprocess AI provider with native Antigravity CLI (`agy`) print-mode & JSON schema support."""
+"""CLI subprocess AI provider with native Antigravity CLI (`agy`) print-mode, JSON schema & vision support."""
 
 from __future__ import annotations
 
@@ -36,8 +36,6 @@ def _strip_bare_print_flag(tokens: list[str]) -> list[str]:
             skip_next = False
             continue
         if tok in ("-p", "--print", "--prompt"):
-            # If followed by another flag or end-of-list, drop only the flag;
-            # if followed by an inline literal value, drop both so we supply the request prompt.
             if i + 1 < len(tokens) and not tokens[i + 1].startswith("-"):
                 skip_next = True
             continue
@@ -53,7 +51,6 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
     if not text:
         return None
 
-    # 1. Direct JSON object
     try:
         parsed = json.loads(text)
         if isinstance(parsed, dict):
@@ -61,7 +58,6 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         pass
 
-    # 2. Markdown ```json ... ``` block
     fence = _CODE_FENCE_RE.search(text)
     if fence:
         try:
@@ -71,7 +67,6 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
         except json.JSONDecodeError:
             pass
 
-    # 3. Scan lines from the end (handles leading status lines like "Fetching...")
     for line in reversed(text.splitlines()):
         stripped = line.strip()
         if stripped.startswith("{") and stripped.endswith("}"):
@@ -82,7 +77,6 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
             except json.JSONDecodeError:
                 continue
 
-    # 4. Outermost brace span fallback
     first = text.find("{")
     last = text.rfind("}")
     if first != -1 and last > first:
@@ -100,11 +94,11 @@ class CLIAIProvider(AIProvider):
     """Executes an external AI CLI command safely via subprocess without blocking the UI.
 
     Automatically optimizes invocation for Antigravity CLI (`agy`) using print mode (`-p`),
-    `--disable-slash-commands`, `--output-format json`, and `--json-schema` when requested.
-    Also remains compatible with generic stdin-based CLIs (`gemini`, `claude`, `ollama`, scripts).
+    `--disable-slash-commands`, `--output-format json`, `--json-schema`, and sandboxed
+    `--add-dir` image staging when screenshots are attached.
     """
 
-    def __init__(self, command: str = DEFAULT_AGY_COMMAND, timeout_seconds: int = 45) -> None:
+    def __init__(self, command: str = DEFAULT_AGY_COMMAND, timeout_seconds: int = 60) -> None:
         self.command = command.strip()
         self.timeout_seconds = timeout_seconds
 
@@ -129,15 +123,24 @@ class CLIAIProvider(AIProvider):
             return False
         return shutil.which(tokens[0]) is not None
 
-    def build_command_and_stdin(self, request: AIRequest) -> tuple[list[str], str | None]:
+    def build_command_and_stdin(
+        self,
+        request: AIRequest,
+        *,
+        staged_images: list[Path] | None = None,
+        add_dir: Path | None = None,
+    ) -> tuple[list[str], str | None]:
         """Build the subprocess argv list and optional stdin payload for the configured CLI."""
         tokens = self._tokens()
-        prompt = self._build_prompt(request)
+        img_paths = [str(p) for p in staged_images] if staged_images is not None else list(request.image_paths)
+        prompt = self._build_prompt(request, image_paths=img_paths)
 
         if self.is_agy():
             base = _strip_bare_print_flag(tokens)
             cmd = list(base)
             cmd.extend(["-p", prompt])
+            if add_dir is not None:
+                cmd.extend(["--add-dir", str(add_dir)])
             if not _has_flag(base, "--disable-slash-commands"):
                 cmd.append("--disable-slash-commands")
             if not _has_flag(base, "--output-format"):
@@ -148,7 +151,6 @@ class CLIAIProvider(AIProvider):
                 cmd.extend(["--json-schema", json.dumps(request.json_schema, separators=(",", ":"))])
             return cmd, None
 
-        # Generic CLI fallback (stdin-based: gemini / claude / ollama / custom scripts)
         return tokens, prompt
 
     def run(self, request: AIRequest) -> AIResponse:
@@ -159,27 +161,46 @@ class CLIAIProvider(AIProvider):
                 error=f"CLI command not found on PATH: '{self.command}'",
             )
 
-        cmd, stdin_text = self.build_command_and_stdin(request)
-        t0 = time.monotonic()
-        try:
-            proc = subprocess.run(
-                cmd,
-                input=stdin_text,
-                stdin=subprocess.DEVNULL if stdin_text is None else None,
-                text=True,
-                capture_output=True,
-                timeout=self.timeout_seconds + 5,
-                cwd=tempfile.gettempdir(),
-                check=False,
+        valid_sources = [Path(p) for p in request.image_paths if p and Path(p).is_file()]
+
+        # Stage any attached images into an isolated temporary directory so the CLI
+        # only receives read access to those exact screenshots (never ~/Downloads or workspace).
+        with tempfile.TemporaryDirectory(prefix="gv_ai_stage_") as stage_str:
+            stage_dir = Path(stage_str)
+            staged_files: list[Path] = []
+            for idx, src in enumerate(valid_sources, start=1):
+                ext = src.suffix.lower() or ".png"
+                dst = stage_dir / f"screenshot_{idx}{ext}"
+                shutil.copy2(src, dst)
+                staged_files.append(dst)
+
+            add_dir = stage_dir if staged_files else None
+            cmd, stdin_text = self.build_command_and_stdin(
+                request,
+                staged_images=staged_files,
+                add_dir=add_dir,
             )
-        except subprocess.TimeoutExpired:
-            return AIResponse(
-                ok=False,
-                text="",
-                error=f"CLI timed out after {self.timeout_seconds}s",
-            )
-        except OSError as exc:
-            return AIResponse(ok=False, text="", error=str(exc))
+
+            t0 = time.monotonic()
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    input=stdin_text,
+                    stdin=subprocess.DEVNULL if stdin_text is None else None,
+                    text=True,
+                    capture_output=True,
+                    timeout=self.timeout_seconds + 8,
+                    cwd=str(stage_dir),
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return AIResponse(
+                    ok=False,
+                    text="",
+                    error=f"CLI timed out after {self.timeout_seconds}s",
+                )
+            except OSError as exc:
+                return AIResponse(ok=False, text="", error=str(exc))
 
         elapsed = time.monotonic() - t0
         stdout = (proc.stdout or "").strip()
@@ -271,7 +292,6 @@ class CLIAIProvider(AIProvider):
                 raw_metadata=meta,
             )
 
-        # Fallback if user explicitly overrode --output-format text
         if returncode != 0:
             return AIResponse(
                 ok=False,
@@ -290,7 +310,7 @@ class CLIAIProvider(AIProvider):
         )
 
     @staticmethod
-    def _build_prompt(request: AIRequest) -> str:
+    def _build_prompt(request: AIRequest, *, image_paths: list[str] | None = None) -> str:
         parts: list[str] = []
         if request.system_prompt.strip():
             parts.append(request.system_prompt.strip())
@@ -300,6 +320,14 @@ class CLIAIProvider(AIProvider):
         ctx_lines = [f"- {k}: {v}" for k, v in request.context.items() if v]
         if ctx_lines:
             parts.append("Context:\n" + "\n".join(ctx_lines))
+
+        imgs = image_paths if image_paths is not None else list(request.image_paths)
+        if imgs:
+            img_lines = "\n".join(f"- {p}" for p in imgs)
+            parts.append(
+                "Attached Screenshots (inspect every image below via read_file before answering):\n"
+                + img_lines
+            )
 
         if request.user_input.strip():
             parts.append("Input:\n" + request.user_input.strip())

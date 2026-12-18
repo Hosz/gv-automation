@@ -10,7 +10,7 @@ from app.services.ai.base import AIProvider, AIRequest, AIResponse
 from app.services.ai.cli_provider import CLIAIProvider, DEFAULT_AGY_COMMAND
 
 
-def create_ai_provider(settings: AppSettings, timeout_seconds: int = 45) -> AIProvider:
+def create_ai_provider(settings: AppSettings, timeout_seconds: int = 60) -> AIProvider:
     """Instantiate the configured AIProvider (CLI subprocess or HTTP API) from AppSettings."""
     if settings.ai_mode == "api":
         return APIAIProvider(

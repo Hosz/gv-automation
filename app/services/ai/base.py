@@ -14,6 +14,7 @@ class AIRequest:
     context: dict[str, str] = field(default_factory=dict)
     system_prompt: str = ""
     json_schema: dict[str, Any] | None = None
+    image_paths: list[str] = field(default_factory=list)
 
 
 @dataclass
