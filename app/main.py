@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication
 from app.config import APP_NAME
 from app.db.database import Database
 from app.db.seed import get_initial_scenarios
+from app.ui.icons import make_app_icon
 from app.ui.main_window import MainWindow
 from app.ui.motion import install_tactile_feedback
 
@@ -16,6 +17,8 @@ from app.ui.motion import install_tactile_feedback
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setDesktopFileName("gv-support-desk")
+    app.setWindowIcon(make_app_icon())
     install_tactile_feedback(app)
 
     db = Database()

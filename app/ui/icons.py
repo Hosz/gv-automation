@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+
+_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+APP_ICON_SVG = _ASSETS_DIR / "app-icon.svg"
+APP_ICON_PNG = _ASSETS_DIR / "app-icon.png"
 
 _SVG_PATHS: dict[str, str] = {
     "terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 11 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/>',
@@ -59,3 +65,37 @@ def make_icon(name: str, color: str = "#939BAE", size: int = 16) -> QIcon:
     renderer.render(painter, QRectF(0, 0, size, size))
     painter.end()
     return QIcon(pixmap)
+
+
+def make_app_icon_pixmap(size: int = 34) -> QPixmap:
+    """Render the Stitch-designed GV Support Desk vector app icon at HiDPI 2x clarity."""
+    pixmap = QPixmap(size * 2, size * 2)
+    pixmap.setDevicePixelRatio(2.0)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    if APP_ICON_SVG.exists():
+        renderer = QSvgRenderer(str(APP_ICON_SVG))
+        if renderer.isValid():
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            renderer.render(painter, QRectF(0, 0, size, size))
+            painter.end()
+            return pixmap
+    if APP_ICON_PNG.exists():
+        return QPixmap(str(APP_ICON_PNG)).scaled(
+            size * 2,
+            size * 2,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+    return pixmap
+
+
+def make_app_icon() -> QIcon:
+    """Build a multi-resolution QIcon for desktop docks, window chrome, and alt-tab switchers."""
+    icon = QIcon()
+    for sz in (16, 24, 32, 48, 64, 128, 256):
+        pm = make_app_icon_pixmap(sz)
+        if not pm.isNull():
+            icon.addPixmap(pm)
+    return icon

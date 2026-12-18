@@ -238,9 +238,13 @@ def test_pyside6_ui_smoke(tmp_path: Path) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from app.ui.icons import APP_ICON_PNG, APP_ICON_SVG, make_app_icon
     from app.ui.main_window import MainWindow
 
     app = QApplication.instance() or QApplication([])
+    assert APP_ICON_SVG.exists() and APP_ICON_PNG.exists()
+    app_icon = make_app_icon()
+    assert not app_icon.isNull()
     db = Database(tmp_path / "ui_test.db")
     db.seed_if_empty(get_initial_scenarios())
 

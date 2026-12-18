@@ -25,7 +25,7 @@ from app.db.models import AppSettings, SheetCaseRow
 from app.services.clipboard_excel import copy_plain_text
 from app.services.sheet_sync import SheetFolderWatcher, SheetSnapshot
 from app.services.template_engine import now_brt, now_utc
-from app.ui.icons import make_icon
+from app.ui.icons import make_app_icon, make_app_icon_pixmap, make_icon
 from app.ui.motion import (
     animate_fade_in,
     install_tactile_feedback,
@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         self.settings: AppSettings = self.db.load_settings()
 
         self.setWindowTitle(f"{APP_NAME} — {APP_SUBTITLE}")
+        self.setWindowIcon(make_app_icon())
         self.resize(1340, 860)
         self.setMinimumSize(900, 660)
 
@@ -97,8 +98,10 @@ class MainWindow(QMainWindow):
         brand_row = QHBoxLayout()
         brand_row.setSpacing(8)
         self.brand_icon_lbl = QLabel()
-        self.brand_icon_lbl.setFixedSize(28, 28)
+        self.brand_icon_lbl.setFixedSize(34, 34)
         self.brand_icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.brand_icon_lbl.setStyleSheet("background: transparent; border: none;")
+        self.brand_icon_lbl.setPixmap(make_app_icon_pixmap(34))
         brand_txt = QVBoxLayout()
         brand_txt.setSpacing(0)
         b_title = QLabel(APP_NAME)
@@ -457,11 +460,8 @@ class MainWindow(QMainWindow):
             app.setStyleSheet(build_stylesheet(mode))
         t = get_tokens(mode)
 
-        self.brand_icon_lbl.setPixmap(make_icon("terminal", t["accent"], 18).pixmap(18, 18))
-        self.brand_icon_lbl.setStyleSheet(
-            f"background-color: {t['accent_tint']}; border: 1px solid {t['accent_border']}; "
-            "border-radius: 6px;"
-        )
+        self.brand_icon_lbl.setPixmap(make_app_icon_pixmap(34))
+        self.brand_icon_lbl.setStyleSheet("background: transparent; border: none;")
         if mode == "dark":
             self.theme_toggle_btn.setText("  Dark Mode")
             self.theme_toggle_btn.setIcon(make_icon("moon", t["accent"], 14))
