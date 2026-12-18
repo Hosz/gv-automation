@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+from app.config import ASSETS_DIR
 
 DARK_TOKENS = {
     "canvas": "#0F1115",
@@ -104,8 +102,8 @@ LIGHT_TOKENS = {
     "toast_err_fg": "#991B1B",
 }
 
-FONT_SANS = '"Geist", "Adwaita Sans", "Noto Sans", "DejaVu Sans", sans-serif'
-FONT_MONO = '"JetBrains Mono", "MesloLGS Nerd Font Mono", "Adwaita Mono", "DejaVu Sans Mono", monospace'
+FONT_SANS = '"Geist", "Segoe UI", "Adwaita Sans", "Noto Sans", "DejaVu Sans", sans-serif'
+FONT_MONO = '"JetBrains Mono", "Cascadia Mono", "Consolas", "MesloLGS Nerd Font Mono", "Adwaita Mono", "DejaVu Sans Mono", monospace'
 
 
 def get_tokens(mode: str = "dark") -> dict[str, str]:
@@ -113,7 +111,7 @@ def get_tokens(mode: str = "dark") -> dict[str, str]:
 
 
 def _asset_url(filename: str) -> str:
-    return (_ASSETS_DIR / filename).as_posix()
+    return (ASSETS_DIR / filename).as_posix()
 
 
 def build_stylesheet(mode: str = "dark") -> str:

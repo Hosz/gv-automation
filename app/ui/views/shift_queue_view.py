@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.config import DEFAULT_WATCH_DIR
 from app.db.database import Database
 from app.db.models import AppSettings, CaseRecord, SheetCaseRow
 from app.services.clipboard_excel import (
@@ -77,7 +78,7 @@ class ShiftQueueView(QWidget):
         self._cases: list[CaseRecord] = []
         self._row_checks: list[tuple[QCheckBox, CaseRecord]] = []
         self._sheet_snapshot = SheetSnapshot()
-        self._watch_dir: Path = Path(settings.sheet_watch_dir or "sheet_sync")
+        self._watch_dir: Path = Path(settings.sheet_watch_dir or str(DEFAULT_WATCH_DIR))
         self._ui_ready = False
 
         self._build_ui()
@@ -413,7 +414,7 @@ class ShiftQueueView(QWidget):
 
     def set_settings(self, settings: AppSettings) -> None:
         self.settings = settings
-        self._watch_dir = Path(settings.sheet_watch_dir or "sheet_sync")
+        self._watch_dir = Path(settings.sheet_watch_dir or str(DEFAULT_WATCH_DIR))
         self.shift_info_badge.setText(
             f"Shift: {current_shift_date_str()} ({settings.default_shift})"
         )

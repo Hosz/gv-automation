@@ -3,18 +3,46 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 APP_NAME = "GV Support Desk"
 APP_SUBTITLE = "NOC & L1 Support"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 
-# Store user SQLite database inside project-local ./data directory by default
-# (overrideable via GV_SUPPORT_DATA_DIR for testing or custom installations).
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.environ.get("GV_SUPPORT_DATA_DIR", str(BASE_DIR / "data")))
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+
+
+def _resolve_resource_dir() -> Path:
+    if IS_FROZEN and hasattr(sys, "_MEIPASS"):
+        return Path(getattr(sys, "_MEIPASS"))
+    return Path(__file__).resolve().parent.parent
+
+
+def _resolve_default_data_dir() -> Path:
+    if not IS_FROZEN:
+        return Path(__file__).resolve().parent.parent / "data"
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(local_app) / "GVSupportDesk"
+    xdg_data = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(xdg_data) / "gv-support-desk"
+
+
+# Resource directory (read-only bundled assets: SVGs, icons)
+BASE_DIR = _resolve_resource_dir()
+ASSETS_DIR = BASE_DIR / "app" / "ui" / "assets"
+
+# Persistent writable user data directory (overrideable via GV_SUPPORT_DATA_DIR).
+# In dev checkouts: ./data & ./sheet_sync; in frozen releases: OS user data folder.
+_ENV_DATA_DIR = os.environ.get("GV_SUPPORT_DATA_DIR")
+DATA_DIR = Path(_ENV_DATA_DIR) if _ENV_DATA_DIR else _resolve_default_data_dir()
 DB_PATH = DATA_DIR / "gv_support.db"
-DEFAULT_WATCH_DIR = BASE_DIR / "sheet_sync"
+DEFAULT_WATCH_DIR = (
+    DATA_DIR / "sheet_sync"
+    if (IS_FROZEN or _ENV_DATA_DIR)
+    else Path(__file__).resolve().parent.parent / "sheet_sync"
+)
 
 # Excel Backlog Cases constants (matching Backlog Cases - 0.csv)
 SHIFTS = ["19:00-03:00", "Other"]

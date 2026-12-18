@@ -1,6 +1,6 @@
 [project]
 name = "gv-support-desk"
-version = "0.1.0"
+version = "0.2.0"
 description = "GV Support Desk — Desktop L1/NOC Technical Support & Excel Online Automation"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -13,6 +13,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+]
+build = [
+    "pyinstaller>=6.11.0",
 ]
 
 [project.scripts]

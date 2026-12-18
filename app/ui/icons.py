@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
-_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
-APP_ICON_SVG = _ASSETS_DIR / "app-icon.svg"
-APP_ICON_PNG = _ASSETS_DIR / "app-icon.png"
+from app.config import ASSETS_DIR
+
+APP_ICON_SVG = ASSETS_DIR / "app-icon.svg"
+APP_ICON_PNG = ASSETS_DIR / "app-icon.png"
 
 _SVG_PATHS: dict[str, str] = {
     "terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 11 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/>',

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -106,6 +108,8 @@ class CLIAIProvider(AIProvider):
         if not self.command:
             return []
         try:
+            if os.name == "nt" and "\\" in self.command:
+                return [tok.strip('"') for tok in shlex.split(self.command, posix=False)]
             return shlex.split(self.command)
         except ValueError:
             return self.command.split()
@@ -115,7 +119,8 @@ class CLIAIProvider(AIProvider):
         return Path(tokens[0]).name if tokens else ""
 
     def is_agy(self) -> bool:
-        return self.binary_name() == "agy"
+        tokens = self._tokens()
+        return bool(tokens) and Path(tokens[0]).stem.lower() == "agy"
 
     def is_available(self) -> bool:
         tokens = self._tokens()
@@ -181,18 +186,27 @@ class CLIAIProvider(AIProvider):
                 add_dir=add_dir,
             )
 
+            resolved = shutil.which(cmd[0])
+            if resolved:
+                cmd = [resolved, *cmd[1:]]
+
+            run_kwargs: dict[str, Any] = {
+                "input": stdin_text,
+                "stdin": subprocess.DEVNULL if stdin_text is None else None,
+                "text": True,
+                "encoding": "utf-8",
+                "errors": "replace",
+                "capture_output": True,
+                "timeout": self.timeout_seconds + 8,
+                "cwd": str(stage_dir),
+                "check": False,
+            }
+            if sys.platform == "win32":
+                run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
             t0 = time.monotonic()
             try:
-                proc = subprocess.run(
-                    cmd,
-                    input=stdin_text,
-                    stdin=subprocess.DEVNULL if stdin_text is None else None,
-                    text=True,
-                    capture_output=True,
-                    timeout=self.timeout_seconds + 8,
-                    cwd=str(stage_dir),
-                    check=False,
-                )
+                proc = subprocess.run(cmd, **run_kwargs)
             except subprocess.TimeoutExpired:
                 return AIResponse(
                     ok=False,
