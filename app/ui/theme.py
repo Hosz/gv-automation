@@ -705,6 +705,22 @@ def build_stylesheet(mode: str = "dark") -> str:
         width: 0px;
     }}
 
+    /* ── Progress Bar ── */
+    QProgressBar {{
+        background-color: {t['control']};
+        border: 1px solid {t['border']};
+        border-radius: 5px;
+        text-align: center;
+        color: {t['ink']};
+        font-family: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+        font-size: 11px;
+        min-height: 18px;
+    }}
+    QProgressBar::chunk {{
+        background-color: {t['accent']};
+        border-radius: 4px;
+    }}
+
     /* ── Splitter (tactile hover grip) ── */
     QSplitter::handle {{
         background-color: {t['border']};

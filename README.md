@@ -49,6 +49,10 @@ Ele elimina a digitação repetitiva na planilha `Backlog Cases`, centraliza cen
   - **AI Polish + Undo:** revisa a resposta de `Conclusion` em inglês formal N1 respeitando estritamente os guardrails (preserva placeholders/IDs, nunca vaza logs internos nem promete prazos), com botão **Undo** instantâneo.
   - **Retroalimentação Contínua & Memória da Planilha (`Ctrl+Shift+L`):** indexa automaticamente no SQLite cada atualização da planilha (`sheet_sync/` ou *Sync Clipboard*) sem gastar IA, injeta os casos aprovados (`Pass`) mais parecidos + regras de QA aprendidas no *AI Auto-Fill* e *AI Polish*, e oferece a janela **AI Sheet Learning** (com revisão/aprovação humana antes de salvar) para propor novos cenários recorrentes, refinar templates/dicas com base nos apontamentos do revisor (`Needs work`/`Fail`), criar regras de QA permanentes e normalizar operadores/provedores.
   - Execução assíncrona em `QThread` (sem travar a UI) + presets rápidos em *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`) com salvamento automático no SQLite.
+- **Scanner de Atualizações & Instalação Direta no PC (`App & Updates`):**
+  - Verifica automaticamente no startup (e sob demanda pelo botão `vX.Y.Z · Updates` no sidebar ou na aba *Scenarios & Settings → App & Updates*) se há uma nova versão publicada no GitHub Releases.
+  - **Auto-Update em 1 Clique com Verificação SHA-256:** baixa o pacote da plataforma (Windows `.exe` ou Linux `.tar.gz`), valida o hash em `SHA256SUMS.txt`, instala no lugar e reinicia o aplicativo automaticamente sem perder seu banco de dados.
+  - **Instalação Direta como App Próprio no PC:** registra atalho no Menu Iniciar / Menu de Aplicativos, Área de Trabalho e *Apps e Recursos* do Windows (`HKCU`, sem precisar de administrador/sudo), via botão **Install App on This PC**, flags CLI (`--install`, `--uninstall`, `--check-update`) ou comando único de instalação direta.
 
 ---
 
@@ -93,7 +97,9 @@ gv-automation/
 │       ├── views/                   # 4 telas principais do workspace
 │       └── widgets/                 # Toast animado, GuardrailBanner, VariableBar, Dialogs
 ├── packaging/                       # Spec PyInstaller cross-platform (Windows & Linux)
-├── scripts/install-linux.sh         # Instalador de menu desktop Linux (.desktop + ícones)
+├── scripts/
+│   ├── install-windows.ps1          # Instalador direto 1-linha Windows (PowerShell + SHA-256)
+│   └── install-linux.sh             # Instalador direto Linux (remoto, release ou .venv local)
 ├── .github/workflows/release.yml    # Pipeline automático de GitHub Releases (Windows + Linux)
 ├── sheet_sync/                      # Pasta monitorada (arquivos .xlsx/.csv ignorados no Git)
 ├── tests/                           # Testes unitários, sheet sync e smoke tests de UI
@@ -104,18 +110,23 @@ gv-automation/
 
 ---
 
-### Download (Releases Prontos — Windows & Linux)
+### Instalação Direta no PC (Recomendado — Sem Baixar Releases Manualmente)
 
-Baixe o executável pronto diretamente em **[GitHub Releases](https://github.com/Hosz/gv-automation/releases)** (sem precisar instalar Python):
+Instale o **GV Support Desk** diretamente no computador como um app próprio (sem precisar instalar Python nem baixar arquivos manualmente). Depois de instalado, o próprio app faz **scan de updates** automaticamente e se atualiza em 1 clique com verificação SHA-256:
 
-- **Windows (x64 — Portátil):** baixe `GV-Support-Desk-vX.Y.Z-windows-x64.exe` e dê duplo clique. Os dados locais ficam em `%LOCALAPPDATA%\GVSupportDesk\`.
-- **Linux (x64 — Standalone + Menu de Aplicativos):**
-  ```bash
-  tar -xzf GV-Support-Desk-vX.Y.Z-linux-x64.tar.gz
-  cd gv-support-desk-vX.Y.Z-linux-x64
-  ./install.sh
+- **Windows (x64 — PowerShell, 1 comando, sem precisar de Admin):**
+  ```powershell
+  irm https://raw.githubusercontent.com/Hosz/gv-automation/main/scripts/install-windows.ps1 | iex
   ```
-  O aplicativo aparece imediatamente no menu do sistema (KDE Kickoff / KRunner / GNOME) com o ícone oficial. Para remover depois: `./install.sh --uninstall`.
+  Instala em `%LOCALAPPDATA%\GVSupportDesk\app\GVSupportDesk.exe`, cria atalho no **Menu Iniciar** e na **Área de Trabalho** e registra em *Configurações → Aplicativos* (desinstalação limpa preservando `%LOCALAPPDATA%\GVSupportDesk\gv_support.db`).
+
+- **Linux (x64 — Terminal, 1 comando, sem precisar de `sudo`):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Hosz/gv-automation/main/scripts/install-linux.sh | bash
+  ```
+  Instala em `~/.local/share/gv-support-desk/bin/` e aparece imediatamente no menu do sistema (KDE Kickoff / KRunner / GNOME) com o ícone oficial. Para remover preservando seus dados: `gv-support-desk --uninstall`.
+
+> **Prefere download manual?** Os arquivos também continuam em **[GitHub Releases](https://github.com/Hosz/gv-automation/releases)** — ao abrir o executável portátil, você pode clicar em **Install App on This PC** em *Scenarios & Settings → App & Updates* (ou rodar `--install`) para fixá-lo permanentemente no PC.
 
 ### Instalação via Código-Fonte (Desenvolvimento)
 
@@ -201,6 +212,10 @@ It eliminates repetitive data entry into the `Backlog Cases` spreadsheet, centra
   - **AI Polish + Undo:** refines the `Conclusion` reply into crisp, guardrail-safe formal L1 English (preserving all `[Placeholders]` and IDs, never leaking provider logs or promising timelines) with 1-click **Undo**.
   - **Continuous AI Feedback & Sheet Memory (`Ctrl+Shift+L`):** automatically indexes synced spreadsheet updates into SQLite (zero AI cost), feeds the closest approved historical cases + active learned QA rules into *AI Auto-Fill* and *AI Polish*, and provides the human-in-the-loop **AI Sheet Learning** dialog to review & approve recurring new scenarios, template/tip refinements from reviewer feedback, permanent QA rules, and normalized operators/providers.
   - Non-blocking background execution via `QThread` + one-click presets in *Scenarios & Settings → AI Connector* (`agy Hydrogen Fast`, `Carbon`, `Neon`, `gemini`, `claude`, `ollama`) with automatic SQLite persistence.
+- **Built-In Update Scanner & Direct PC Installation (`App & Updates`):**
+  - Automatically scans GitHub Releases in the background on startup (and on demand via the sidebar `vX.Y.Z · Updates` pill or *Scenarios & Settings → App & Updates*).
+  - **1-Click SHA-256 Verified Self-Update:** downloads the OS package (Windows `.exe` or Linux `.tar.gz`), verifies its `SHA256SUMS.txt` digest, swaps the installed app in place, and relaunches cleanly while preserving all user data.
+  - **Direct Native PC Installation:** registers Start Menu / Application Menu entries, optional Desktop shortcut, and Windows Apps & Features (`HKCU`, no admin/sudo required) via the in-app **Install App on This PC** button, CLI flags (`--install`, `--uninstall`, `--check-update`), or 1-line direct bootstrap installers.
 
 ---
 
@@ -245,7 +260,9 @@ gv-automation/
 │       ├── views/                   # 4 primary workspace views
 │       └── widgets/                 # Animated toast, GuardrailBanner, VariableBar, Dialogs
 ├── packaging/                       # Cross-platform PyInstaller spec (Windows & Linux)
-├── scripts/install-linux.sh         # Linux desktop launcher installer (.desktop + icons)
+├── scripts/
+│   ├── install-windows.ps1          # Direct 1-line Windows installer (PowerShell + SHA-256)
+│   └── install-linux.sh             # Direct Linux installer (remote release, tarball, or local .venv)
 ├── .github/workflows/release.yml    # Automated GitHub Releases workflow (Windows + Linux)
 ├── sheet_sync/                      # Read-only watch folder (.xlsx/.csv gitignored)
 ├── tests/                           # Unit, sheet sync, and headless UI smoke tests
@@ -256,18 +273,23 @@ gv-automation/
 
 ---
 
-### Download (Prebuilt Releases — Windows & Linux)
+### Direct PC Installation (Recommended — No Manual Release Downloads)
 
-Grab the latest prebuilt release from **[GitHub Releases](https://github.com/Hosz/gv-automation/releases)** (no Python required):
+Install **GV Support Desk** directly onto your computer as a native desktop app (no Python required). Once installed, it automatically scans for new releases and updates itself in 1 click with SHA-256 verification:
 
-- **Windows (x64 — Portable):** download `GV-Support-Desk-vX.Y.Z-windows-x64.exe` and double-click. User data is stored in `%LOCALAPPDATA%\GVSupportDesk\`.
-- **Linux (x64 — Standalone + Desktop Menu Installer):**
-  ```bash
-  tar -xzf GV-Support-Desk-vX.Y.Z-linux-x64.tar.gz
-  cd gv-support-desk-vX.Y.Z-linux-x64
-  ./install.sh
+- **Windows (x64 — PowerShell 1-liner, no Admin needed):**
+  ```powershell
+  irm https://raw.githubusercontent.com/Hosz/gv-automation/main/scripts/install-windows.ps1 | iex
   ```
-  **GV Support Desk** appears immediately in your desktop launcher (KDE Kickoff / KRunner / GNOME Overview). To uninstall: `./install.sh --uninstall`.
+  Installs to `%LOCALAPPDATA%\GVSupportDesk\app\GVSupportDesk.exe`, adds Start Menu & Desktop shortcuts, and registers in Windows Apps & Features (uninstall preserves `%LOCALAPPDATA%\GVSupportDesk\gv_support.db`).
+
+- **Linux (x64 — Terminal 1-liner, no `sudo` needed):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Hosz/gv-automation/main/scripts/install-linux.sh | bash
+  ```
+  Installs to `~/.local/share/gv-support-desk/bin/` and appears immediately in your desktop menu (KDE Kickoff / KRunner / GNOME Overview). To uninstall while keeping data: `gv-support-desk --uninstall`.
+
+> **Manual download?** Prebuilt packages remain available on **[GitHub Releases](https://github.com/Hosz/gv-automation/releases)** — you can also click **Install App on This PC** under *Scenarios & Settings → App & Updates* (or pass `--install`) anytime.
 
 ### Setup from Source (Development)
 

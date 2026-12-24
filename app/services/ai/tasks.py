@@ -13,6 +13,14 @@ from app.config import (
 from app.db.models import KnowledgeCase, LearnedRule, Scenario
 from app.services.ai.base import AIRequest
 
+# Gemini / agy rejects empty strings ("") inside JSON Schema `enum` arrays with
+# INVALID_ARGUMENT (code 400): `enum[0]: cannot be empty`. Use "None" as the
+# non-empty sentinel and normalize it back to "" via `normalize_escalated_to`.
+AI_ESCALATED_TO_ENUM: list[str] = [
+    "None",
+    *[opt for opt in ESCALATED_TO_OPTIONS if opt],
+]
+
 TICKET_EXTRACTION_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -47,8 +55,8 @@ TICKET_EXTRACTION_SCHEMA: dict[str, Any] = {
         },
         "escalated_to": {
             "type": "string",
-            "enum": list(ESCALATED_TO_OPTIONS),
-            "description": "STRICTLY ONLY '', 'Provider', or 'Internal Team (Alex / Genimir / Pedro)'. NEVER put a provider name like 'Evolution' here.",
+            "enum": list(AI_ESCALATED_TO_ENUM),
+            "description": "STRICTLY ONLY 'None', 'Provider', or 'Internal Team (Alex / Genimir / Pedro)'. Use 'None' when not escalated. NEVER put a provider name like 'Evolution' here.",
         },
         "where_issue_sits": {
             "type": "string",
@@ -193,11 +201,11 @@ def build_extract_ticket_request(
         "7. amount_eur should contain only the numeric value (e.g. '5400' or '125.50') if a monetary amount is mentioned, else \"\".\n"
         "8. issue_summary should be a concise 3-10 word English summary for Excel Column I.\n"
         "9. suggested_scenario_code MUST be one of the exact scenario codes listed below if clearly matching, otherwise \"\".\n"
-        "10. STRICT ESCALATED_TO RULE: escalated_to MUST ONLY be \"\", \"Provider\", or \"Internal Team (Alex / Genimir / Pedro)\". "
+        "10. STRICT ESCALATED_TO RULE: escalated_to MUST ONLY be 'None', 'Provider', or 'Internal Team (Alex / Genimir / Pedro)' (use 'None' when not escalated). "
         "NEVER put a specific provider name (like 'Evolution' or 'Pragmatic') in escalated_to — put the provider name in 'provider' and use 'Provider' in 'escalated_to'!\n"
         "11. When analyst notes or Backoffice ticket/log screenshots explain investigation findings or comment outcomes:\n"
         f"   - Set case_state (one of: {states_csv}, or \"\"), actions_taken (one of: {actions_csv}, or \"\"), "
-        f"escalated_to (ONLY '', 'Provider', or 'Internal Team (Alex / Genimir / Pedro)'), where_issue_sits (one of: {where_csv}, or \"\"), and next_action if still open.\n"
+        f"escalated_to (ONLY 'None', 'Provider', or 'Internal Team (Alex / Genimir / Pedro)'), where_issue_sits (one of: {where_csv}, or \"\"), and next_action if still open.\n"
         "   - Write a VERY DIRECT, concise 1-sentence English root cause / action taken in 'reasoning' (Column K, max ~15-20 words). Do NOT repeat the operator's request and do NOT over-explain.\n"
         "   - Write a formal English client reply in 'conclusion_draft' (Column L) ONLY if analyst notes/screenshots provide specific custom context beyond a standard template. "
         "Format 'conclusion_draft' compactly as:\n"
@@ -207,7 +215,7 @@ def build_extract_ticket_request(
         "     Please let us know if you need any further assistance!\n"
         "     Best regards.\n"
         "     STRICTLY NEVER leak 'Provider Request', 'Provider Response', 'Full Log', or 'Internal Player ID'; NEVER promise a fix timeline or credit; NEVER imply player fraud; and NEVER sign with the client operator's name.\n"
-        "   - If ONLY a raw initial operator message was given (no investigation findings/comments), leave case_state, actions_taken, reasoning, and conclusion_draft as \"\" so the matched scenario defaults apply cleanly.\n"
+        "   - If ONLY a raw initial operator message was given (no investigation findings/comments), leave case_state, actions_taken, reasoning, and conclusion_draft as \"\" (and set escalated_to to 'None') so the matched scenario defaults apply cleanly.\n"
         "12. confidence_note must be one short sentence summarizing what was extracted (including from screenshots if attached).\n\n"
         f"Known Operators: {ops_csv}\n"
         f"Known Providers: {provs_csv}\n"
@@ -306,7 +314,8 @@ SHEET_LEARNING_SCHEMA: dict[str, Any] = {
                     "default_actions_taken": {"type": "string"},
                     "default_escalated_to": {
                         "type": "string",
-                        "enum": list(ESCALATED_TO_OPTIONS),
+                        "enum": list(AI_ESCALATED_TO_ENUM),
+                        "description": "STRICTLY ONLY 'None', 'Provider', or 'Internal Team (Alex / Genimir / Pedro)'. Use 'None' when not escalated.",
                     },
                     "default_where_sits": {"type": "string"},
                     "default_provider": {"type": "string"},
@@ -484,7 +493,7 @@ def build_sheet_learning_request(
         "   - NEVER imply player fraud.\n"
         "   - NEVER sign with a client operator name.\n"
         f"   - Use valid values: category in (Round, Launch, Fraud, Escalation, General), default_case_state in ({states_csv}), "
-        f"default_actions_taken in ({actions_csv}), default_escalated_to STRICTLY ONLY in ('', 'Provider', 'Internal Team (Alex / Genimir / Pedro)'), default_where_sits in ({where_csv}, '').\n"
+        f"default_actions_taken in ({actions_csv}), default_escalated_to STRICTLY ONLY in ('None', 'Provider', 'Internal Team (Alex / Genimir / Pedro)'), default_where_sits in ({where_csv}, '').\n"
         "3. For scenario_improvements, target_code MUST match an exact existing scenario code below. Leave unchanged subfields as \"\".\n"
         "4. For learned_rules, focus on concrete, preventative QA lessons grounded in reviewer failures ('Needs work', 'Fail', 'First failed check', 'Reviewer notes', 'Follow-up check'). Category must be one of: QA, Communication, Escalation, Workflow. Never duplicate Existing Learned Rules.\n"
         "5. For suggested_operators and suggested_providers, pick clean canonical spellings from Unlisted candidates (preferring frequent real operator/provider names, merging casing variants, avoiding N/A or ticket junk).\n"

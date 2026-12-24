@@ -369,7 +369,7 @@ def validate_suggested_scenario(item: dict[str, Any]) -> list[str]:
         actions_taken=str(item.get("default_actions_taken", "Solved by me") or "Solved by me"),
         reasoning=str(item.get("default_reasoning", "") or ""),
         conclusion=tpl,
-        escalated_to=str(item.get("default_escalated_to", "") or ""),
+        escalated_to=normalize_escalated_to(str(item.get("default_escalated_to", "") or "")),
         money_involved="Yes" if item.get("is_money_related") else "",
     )
     alerts = evaluate_case_guardrails(sample)

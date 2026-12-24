@@ -522,9 +522,11 @@ def test_ai_cli_provider_agy_command_and_parsing() -> None:
     """Verify agy print-mode argv building, JSON envelope parsing, and generic CLI fallback."""
     import json
 
+    from app.config import normalize_escalated_to
     from app.services.ai.base import AIRequest
     from app.services.ai.cli_provider import CLIAIProvider
     from app.services.ai.tasks import (
+        SHEET_LEARNING_SCHEMA,
         TICKET_EXTRACTION_SCHEMA,
         build_extract_ticket_request,
         build_polish_reply_request,
@@ -612,10 +614,38 @@ def test_ai_cli_provider_agy_command_and_parsing() -> None:
     assert "BOTTOM-TO-TOP" in img_req.system_prompt
     assert "Start Date" in img_req.system_prompt
     assert TICKET_EXTRACTION_SCHEMA["properties"]["escalated_to"]["enum"] == [
-        "",
+        "None",
         "Provider",
         "Internal Team (Alex / Genimir / Pedro)",
     ]
+    assert SHEET_LEARNING_SCHEMA["properties"]["new_scenarios"]["items"]["properties"][
+        "default_escalated_to"
+    ]["enum"] == [
+        "None",
+        "Provider",
+        "Internal Team (Alex / Genimir / Pedro)",
+    ]
+
+    # Regression guard: Gemini/agy rejects empty string ("") inside any JSON Schema enum with 400 INVALID_ARGUMENT
+    def _assert_no_empty_enum_values(node: object) -> None:
+        if isinstance(node, dict):
+            if "enum" in node and isinstance(node["enum"], list):
+                assert all(v != "" for v in node["enum"]), f"Empty enum value found: {node['enum']}"
+            for child in node.values():
+                _assert_no_empty_enum_values(child)
+        elif isinstance(node, list):
+            for item in node:
+                _assert_no_empty_enum_values(item)
+
+    _assert_no_empty_enum_values(TICKET_EXTRACTION_SCHEMA)
+    _assert_no_empty_enum_values(SHEET_LEARNING_SCHEMA)
+
+    assert normalize_escalated_to("") == ""
+    assert normalize_escalated_to("None") == ""
+    assert normalize_escalated_to("N/A") == ""
+    assert normalize_escalated_to("-") == ""
+    assert normalize_escalated_to("Evolution") == "Provider"
+    assert normalize_escalated_to("Internal Team") == "Internal Team (Alex / Genimir / Pedro)"
     assert "case_date" in TICKET_EXTRACTION_SCHEMA["properties"]
 
     # Generic non-agy CLI keeps stdin prompt piping
@@ -767,7 +797,7 @@ def test_packaging_assets_and_windows_cli_detection() -> None:
     from app.config import APP_VERSION, ASSETS_DIR
     from app.services.ai.cli_provider import CLIAIProvider
 
-    assert APP_VERSION == "0.3.0"
+    assert APP_VERSION == "0.4.0"
     for filename in (
         "app-icon.svg",
         "app-icon.png",
@@ -886,9 +916,19 @@ def test_sheet_learning_indexing_retrieval_and_guardrails(tmp_path: Path) -> Non
         }
     )
     assert len(bad_warnings) >= 2
+    money_none_warnings = validate_suggested_scenario(
+        {
+            "title": "Unescalated Balance Scenario",
+            "default_escalated_to": "None",
+            "is_money_related": True,
+            "response_template": "Hello Team!\nThank you for reaching out.\n\nWe are reviewing Round [Round ID].\n\nPlease let us know if you need any further assistance!\nBest regards.",
+        }
+    )
+    assert any("escalate" in w.lower() for w in money_none_warnings)
     good_warnings = validate_suggested_scenario(
         {
             "title": "Bonus Buy Settlement Confirmed",
+            "default_escalated_to": "None",
             "response_template": "Hello, Team,\n\nWe checked Round [Round ID] for Player [Player ID] and confirmed settlement.\n\nBest regards.",
         }
     )
@@ -934,7 +974,7 @@ def test_ai_learn_dialog_feedback_loop_and_settings_autosave(tmp_path: Path) -> 
                                 "category": "Round",
                                 "default_case_state": "Closed",
                                 "default_actions_taken": "Solved by me",
-                                "default_escalated_to": "",
+                                "default_escalated_to": "None",
                                 "default_where_sits": "Provider",
                                 "default_provider": "Pragmatic",
                                 "default_issue_summary": "Bonus Buy settlement delayed",
@@ -987,7 +1027,7 @@ def test_ai_learn_dialog_feedback_loop_and_settings_autosave(tmp_path: Path) -> 
                     "suggested_scenario_code": "RND-BONUS-DELAY",
                     "case_state": "",
                     "actions_taken": "",
-                    "escalated_to": "",
+                    "escalated_to": "None",
                     "where_issue_sits": "",
                     "reasoning": "",
                     "conclusion_draft": "",
@@ -1067,7 +1107,9 @@ def test_ai_learn_dialog_feedback_loop_and_settings_autosave(tmp_path: Path) -> 
     learn_dlg.close()
 
     # Verify DB persisted everything permanently
-    assert db.get_scenario_by_code("RND-BONUS-DELAY") is not None
+    learned_sc = db.get_scenario_by_code("RND-BONUS-DELAY")
+    assert learned_sc is not None
+    assert learned_sc.default_escalated_to == ""
     assert "Missing evidence" in (db.get_scenario_by_code("RND-DETAILS").runbook_tip)
     assert len(db.list_learned_rules(active_only=True)) == 1
     assert "FreshOperator" in db.list_lookup_items("operator")
@@ -1093,6 +1135,8 @@ def test_ai_learn_dialog_feedback_loop_and_settings_autosave(tmp_path: Path) -> 
     while extract_dlg.extracted_data is None and time.monotonic() < deadline:
         app.processEvents()
         time.sleep(0.01)
+    assert extract_dlg.extracted_data is not None
+    assert extract_dlg.extracted_data["escalated_to"] == ""
     extract_dlg.close()
 
     extract_reqs = [r for r in captured_requests if r.task == "extract_ticket_fields"]
@@ -1308,6 +1352,379 @@ def test_excel_graph_encoding_errors_and_live_sync_flow(tmp_path: Path) -> None:
     assert s2.excel_poll_interval_sec == 15
     assert db2.count_knowledge_cases() == 2
     db2.close()
+
+
+def test_update_scanner_semver_checksums_and_tar_safety(tmp_path: Path) -> None:
+    """Verify semver parsing, platform asset selection, SHA-256 verification, and tar-slip defense."""
+    import tarfile
+
+    from app.services.updater import (
+        check_for_updates,
+        compute_file_sha256,
+        is_newer_version,
+        parse_sha256sums,
+        safe_extract_tar_gz,
+        select_platform_asset,
+        verify_file_sha256,
+    )
+
+    assert is_newer_version("v0.3.1", "0.3.0")
+    assert is_newer_version("0.10.0", "0.3.0")
+    assert is_newer_version("0.4.0", "0.4.0-rc1")
+    assert not is_newer_version("v0.3.0", "0.3.0")
+    assert not is_newer_version("0.2.9", "0.3.0")
+    assert not is_newer_version("", "0.3.0")
+
+    assets = [
+        {
+            "name": "GV-Support-Desk-v0.4.0-linux-x64.tar.gz",
+            "browser_download_url": "https://example.invalid/linux.tar.gz",
+            "size": 52_000_000,
+        },
+        {
+            "name": "GV-Support-Desk-v0.4.0-windows-x64.exe",
+            "browser_download_url": "https://example.invalid/win.exe",
+            "size": 58_000_000,
+        },
+        {
+            "name": "SHA256SUMS.txt",
+            "browser_download_url": "https://example.invalid/SHA256SUMS.txt",
+            "size": 256,
+        },
+    ]
+    lin_asset, lin_sums = select_platform_asset(assets, platform="linux")
+    assert lin_asset is not None and lin_asset.name.endswith("linux-x64.tar.gz")
+    assert lin_sums.endswith("SHA256SUMS.txt")
+
+    win_asset, win_sums = select_platform_asset(assets, platform="win32")
+    assert win_asset is not None and win_asset.name.endswith("windows-x64.exe")
+    assert win_sums.endswith("SHA256SUMS.txt")
+
+    sample = tmp_path / "payload.bin"
+    sample.write_bytes(b"gv-support-desk-release-binary")
+    digest = compute_file_sha256(sample)
+    sums = parse_sha256sums(f"{digest}  *payload.bin\n# comment\ninvalid line\n")
+    assert sums == {"payload.bin": digest}
+    assert verify_file_sha256(sample, digest)
+    assert not verify_file_sha256(sample, "0" * 64)
+
+    # Path traversal archive must be rejected
+    evil_tar = tmp_path / "evil.tar.gz"
+    with tarfile.open(evil_tar, "w:gz") as tf:
+        info = tarfile.TarInfo(name="../../escaped.txt")
+        data = b"nope"
+        info.size = len(data)
+        import io
+
+        tf.addfile(info, io.BytesIO(data))
+    try:
+        safe_extract_tar_gz(evil_tar, tmp_path / "out")
+        raise AssertionError("safe_extract_tar_gz should reject path traversal")
+    except ValueError as exc:
+        assert "Unsafe" in str(exc)
+
+    # Mocked GitHub Releases payload check
+    release_payload = {
+        "tag_name": "v0.4.0",
+        "name": "v0.4.0 — Direct Install & Auto-Update",
+        "html_url": "https://github.com/Hosz/gv-automation/releases/tag/v0.4.0",
+        "published_at": "2026-12-24T05:00:00Z",
+        "body": "- Auto update scanner\n- Direct PC installation",
+        "assets": assets,
+    }
+    info_new = check_for_updates(
+        current_version="0.3.0",
+        platform="linux",
+        fetcher=lambda _u, _t: release_payload,
+    )
+    assert info_new.ok
+    assert info_new.update_available
+    assert info_new.latest_version == "0.4.0"
+    assert info_new.published_at == "2026-12-24"
+    assert info_new.asset is not None
+
+    info_same = check_for_updates(
+        current_version="0.4.0",
+        platform="linux",
+        fetcher=lambda _u, _t: release_payload,
+    )
+    assert info_same.ok and not info_same.update_available
+
+    def _offline(_u: str, _t: int) -> dict:
+        import requests as _req
+
+        raise _req.ConnectionError("offline")
+
+    info_err = check_for_updates(current_version="0.3.0", fetcher=_offline)
+    assert not info_err.ok and "offline" in info_err.error.lower()
+
+
+def test_direct_pc_installer_linux_and_windows_roundtrip(tmp_path: Path) -> None:
+    """Verify isolated Linux and Windows direct PC install/uninstall while preserving user data."""
+    from app.services.app_installer import (
+        get_install_paths,
+        get_install_status,
+        install_app,
+        uninstall_app,
+    )
+
+    # 1. Linux standalone binary install + uninstall
+    lin_home = tmp_path / "linux_home"
+    lin_desk = lin_home / "Desktop"
+    lin_desk.mkdir(parents=True)
+    lin_paths = get_install_paths(
+        platform="linux",
+        home=lin_home,
+        xdg_data_home=lin_home / ".local" / "share",
+        xdg_bin_home=lin_home / ".local" / "bin",
+        desktop_dir=lin_desk,
+    )
+    user_db = lin_home / ".local" / "share" / "gv-support-desk" / "gv_support.db"
+    user_db.parent.mkdir(parents=True, exist_ok=True)
+    user_db.write_text("KEEP_USER_DATA", encoding="utf-8")
+
+    fake_bin = tmp_path / "gv-support-desk"
+    fake_bin.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+
+    assert not get_install_status(paths=lin_paths).installed
+    res_lin = install_app(
+        create_desktop_shortcut=True,
+        source_binary=fake_bin,
+        paths=lin_paths,
+        refresh_caches=False,
+    )
+    assert res_lin.ok
+    assert res_lin.status is not None
+    assert res_lin.status.installed and res_lin.status.mode == "standalone"
+    assert res_lin.status.desktop_shortcut_exists
+    assert lin_paths.executable_path.is_file()
+    assert lin_paths.launcher_path.is_file()
+    assert lin_paths.menu_shortcut_path.is_file()
+    assert lin_paths.desktop_shortcut_path.is_file()
+    assert lin_paths.icon_svg_path is not None and lin_paths.icon_svg_path.is_file()
+    assert lin_paths.icon_png_path is not None and lin_paths.icon_png_path.is_file()
+
+    un_lin = uninstall_app(paths=lin_paths, refresh_caches=False)
+    assert un_lin.ok
+    assert not get_install_status(paths=lin_paths).installed
+    assert not lin_paths.executable_path.exists()
+    assert not lin_paths.menu_shortcut_path.exists()
+    assert user_db.read_text(encoding="utf-8") == "KEEP_USER_DATA"
+
+    # 2. Linux local source-venv install
+    res_src = install_app(
+        create_desktop_shortcut=False,
+        source_binary=None,
+        paths=lin_paths,
+        is_frozen=False,
+        refresh_caches=False,
+    )
+    assert res_src.ok
+    assert res_src.status is not None and res_src.status.mode == "source-venv"
+    assert "-m app.main" in lin_paths.launcher_path.read_text(encoding="utf-8")
+
+    # 3. Windows standalone .exe install + uninstall (simulated paths)
+    win_home = tmp_path / "win_home"
+    win_paths = get_install_paths(
+        platform="win32",
+        home=win_home,
+        local_appdata=win_home / "AppData" / "Local",
+        appdata=win_home / "AppData" / "Roaming",
+        desktop_dir=win_home / "Desktop",
+    )
+    win_db = win_home / "AppData" / "Local" / "GVSupportDesk" / "gv_support.db"
+    win_db.parent.mkdir(parents=True, exist_ok=True)
+    win_db.write_text("KEEP_WIN_DB", encoding="utf-8")
+
+    fake_exe = tmp_path / "GVSupportDesk.exe"
+    fake_exe.write_bytes(b"MZ_FAKE_PE")
+    res_win = install_app(
+        create_desktop_shortcut=True,
+        source_binary=fake_exe,
+        paths=win_paths,
+        refresh_caches=False,
+    )
+    assert res_win.ok
+    assert res_win.status is not None and res_win.status.mode == "standalone"
+    assert win_paths.executable_path.is_file()
+    assert win_paths.icon_ico_path is not None and win_paths.icon_ico_path.is_file()
+    assert win_paths.menu_shortcut_path.is_file()
+    assert win_paths.desktop_shortcut_path.is_file()
+
+    un_win = uninstall_app(paths=win_paths, refresh_caches=False)
+    assert un_win.ok
+    assert not win_paths.executable_path.exists()
+    assert win_db.read_text(encoding="utf-8") == "KEEP_WIN_DB"
+
+
+def test_self_updater_download_verify_and_ui_flow(tmp_path: Path) -> None:
+    """End-to-end test: startup update scan, SHA-256 verification, UpdateDialog install & settings persistence."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import shutil
+    import tarfile
+    import time
+
+    from PySide6.QtWidgets import QApplication
+
+    from app.services.app_installer import get_install_paths, get_install_status
+    from app.services.updater import (
+        UpdateInfo,
+        compute_file_sha256,
+        download_and_apply_update,
+    )
+    from app.ui.icons import APP_ICON_PNG, APP_ICON_SVG
+    from app.ui.main_window import MainWindow
+    from app.ui.widgets.update_dialog import UpdateDialog
+
+    # Build a real release .tar.gz archive + real SHA256SUMS.txt
+    pkg_dir = tmp_path / "gv-support-desk-v9.9.0-linux-x64"
+    pkg_dir.mkdir()
+    (pkg_dir / "gv-support-desk").write_text("#!/bin/sh\necho v9.9.0\n", encoding="utf-8")
+    shutil.copy2(APP_ICON_SVG, pkg_dir / "app-icon.svg")
+    shutil.copy2(APP_ICON_PNG, pkg_dir / "app-icon.png")
+    archive_name = "GV-Support-Desk-v9.9.0-linux-x64.tar.gz"
+    archive_path = tmp_path / archive_name
+    with tarfile.open(archive_path, "w:gz") as tf:
+        tf.add(pkg_dir, arcname=pkg_dir.name)
+    valid_sha = compute_file_sha256(archive_path)
+
+    fake_release = {
+        "tag_name": "v9.9.0",
+        "name": "v9.9.0",
+        "html_url": "https://github.com/Hosz/gv-automation/releases/tag/v9.9.0",
+        "published_at": "2026-12-24T05:00:00Z",
+        "body": "### What's New\n- Direct PC installer\n- Auto update scanner",
+        "assets": [
+            {
+                "name": archive_name,
+                "browser_download_url": "https://example.invalid/" + archive_name,
+                "size": archive_path.stat().st_size,
+            },
+            {
+                "name": "SHA256SUMS.txt",
+                "browser_download_url": "https://example.invalid/SHA256SUMS.txt",
+                "size": 120,
+            },
+        ],
+    }
+
+    def _fake_download(_url: str, dest: Path, cb) -> None:
+        shutil.copy2(archive_path, dest)
+        if cb is not None:
+            sz = archive_path.stat().st_size
+            cb(sz, sz)
+
+    iso_home = tmp_path / "iso_home"
+    iso_desk = iso_home / "Desktop"
+    iso_desk.mkdir(parents=True)
+    iso_paths = get_install_paths(
+        platform="linux",
+        home=iso_home,
+        xdg_data_home=iso_home / ".local" / "share",
+        xdg_bin_home=iso_home / ".local" / "bin",
+        desktop_dir=iso_desk,
+    )
+
+    # 1. Corrupted SHA-256 must abort safely without touching install dir
+    bad_res = download_and_apply_update(
+        UpdateInfo(
+            current_version="0.3.0",
+            latest_version="9.9.0",
+            tag_name="v9.9.0",
+            update_available=True,
+            asset=__import__("app.services.updater", fromlist=["ReleaseAsset"]).ReleaseAsset(
+                name=archive_name,
+                download_url="https://example.invalid/" + archive_name,
+                size_bytes=archive_path.stat().st_size,
+            ),
+            checksums_url="https://example.invalid/SHA256SUMS.txt",
+        ),
+        downloader=_fake_download,
+        text_fetcher=lambda _u, _t: f"{'0' * 64}  {archive_name}\n",
+        paths=iso_paths,
+        refresh_caches=False,
+    )
+    assert not bad_res.ok and "SHA-256" in bad_res.message
+    assert not iso_paths.executable_path.exists()
+
+    # 2. Headless MainWindow startup update scan + UpdateDialog 1-click install + settings save
+    app = QApplication.instance() or QApplication([])
+    db_path = tmp_path / "updater_ui.db"
+    db = Database(db_path)
+    db.seed_if_empty(get_initial_scenarios())
+    empty_watch = tmp_path / "empty_watch"
+    empty_watch.mkdir()
+    s = db.load_settings()
+    s.sheet_watch_dir = str(empty_watch)
+    db.save_settings(s)
+
+    win = MainWindow(
+        db,
+        check_updates_on_startup=True,
+        update_fetcher=lambda _u, _t: fake_release,
+        update_downloader=_fake_download,
+        update_text_fetcher=lambda _u, _t: f"{valid_sha}  {archive_name}\n",
+        install_paths=iso_paths,
+    )
+    win.show()
+
+    deadline = time.monotonic() + 5.0
+    while win._latest_update_info is None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert win._latest_update_info is not None
+    assert win._latest_update_info.update_available
+    assert "9.9.0" in win.update_pill_btn.text()
+    assert "9.9.0" in win.scenarios_view.update_status_badge.text()
+
+    # Run UpdateDialog download + SHA-256 verify + standalone install into iso_paths
+    dlg = UpdateDialog(
+        initial_info=win._latest_update_info,
+        theme="dark",
+        downloader=_fake_download,
+        text_fetcher=lambda _u, _t: f"{valid_sha}  {archive_name}\n",
+        install_paths=iso_paths,
+        refresh_caches=False,
+        parent=win,
+    )
+    dlg.show()
+    app.processEvents()
+    dlg.desktop_chk.setChecked(True)
+    dlg.start_install()
+    deadline = time.monotonic() + 5.0
+    while dlg.apply_result is None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    assert dlg.apply_result is not None and dlg.apply_result.ok
+    assert not dlg.relaunch_btn.isHidden()
+    assert dlg.install_btn.isHidden()
+    st = get_install_status(paths=iso_paths)
+    assert st.installed and st.mode == "standalone"
+    assert iso_paths.executable_path.is_file()
+    assert iso_paths.desktop_shortcut_path.is_file()
+    dlg.close()
+
+    # Toggle auto-check off + skip version -> persists permanently to SQLite
+    win.scenarios_view.open_app_updates_tab()
+    win.scenarios_view.auto_update_chk.setChecked(False)
+    win._on_update_version_skipped("9.9.0")
+    app.processEvents()
+
+    # Direct uninstall from UI removes app files cleanly
+    win._on_uninstall_app_requested()
+    assert not get_install_status(paths=iso_paths).installed
+
+    win.close()
+    db.close()
+
+    db2 = Database(db_path)
+    s2 = db2.load_settings()
+    assert s2.auto_check_updates is False
+    assert s2.skipped_update_version == "9.9.0"
+    db2.close()
+
 
 
 

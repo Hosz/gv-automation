@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+from typing import Any, Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -13,21 +15,37 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from app.config import APP_NAME, APP_SUBTITLE, DEFAULT_WATCH_DIR, EXCEL_ONLINE_UI_ENABLED
+from app.config import (
+    APP_NAME,
+    APP_SUBTITLE,
+    APP_VERSION,
+    DEFAULT_WATCH_DIR,
+    EXCEL_ONLINE_UI_ENABLED,
+    GITHUB_REPO,
+)
 from app.db.database import Database
 from app.db.models import AppSettings, SheetCaseRow
 from app.services.ai.base import AIProvider
+from app.services.app_installer import (
+    InstallPaths,
+    get_install_status,
+    install_app,
+    launch_installed_app,
+    uninstall_app,
+)
 from app.services.clipboard_excel import copy_plain_text
 from app.services.excel_graph import ExcelGraphService, GraphBackend
 from app.services.sheet_learning import sync_snapshot_to_knowledge_db
 from app.services.sheet_sync import SheetFolderWatcher, SheetSnapshot
 from app.services.template_engine import now_brt, now_utc
+from app.services.updater import UpdateCheckWorker, UpdateInfo
 from app.ui.icons import make_app_icon, make_app_icon_pixmap, make_icon
 from app.ui.motion import (
     animate_fade_in,
@@ -42,6 +60,7 @@ from app.ui.views.shift_queue_view import ShiftQueueView
 from app.ui.views.triage_guide_view import TriageGuideView
 from app.ui.widgets.ai_learn_dialog import AILearnDialog
 from app.ui.widgets.toast import ToastBanner
+from app.ui.widgets.update_dialog import UpdateDialog
 
 
 class MainWindow(QMainWindow):
@@ -52,6 +71,11 @@ class MainWindow(QMainWindow):
         db: Database,
         *,
         graph_backend: GraphBackend | None = None,
+        check_updates_on_startup: bool = True,
+        update_fetcher: Callable[[str, int], dict[str, Any]] | None = None,
+        update_downloader: Callable[[str, Path, Callable[[int, int], None] | None], None] | None = None,
+        update_text_fetcher: Callable[[str, int], str] | None = None,
+        install_paths: InstallPaths | None = None,
     ) -> None:
         super().__init__()
         self.db = db
@@ -67,6 +91,13 @@ class MainWindow(QMainWindow):
         self._last_open_cnt: int | None = None
         self._clock_pulse_on = True
         self._ai_provider_override: AIProvider | None = None
+        self._update_fetcher = update_fetcher
+        self._update_downloader = update_downloader
+        self._update_text_fetcher = update_text_fetcher
+        self._install_paths = install_paths
+        self._update_check_worker: UpdateCheckWorker | None = None
+        self._latest_update_info: UpdateInfo | None = None
+        self._update_manual_pending = False
 
         self._build_ui()
         self._setup_shortcuts()
@@ -96,6 +127,15 @@ class MainWindow(QMainWindow):
         self._clock_timer = QTimer(self)
         self._clock_timer.timeout.connect(self._update_clocks)
         self._clock_timer.start(1000)
+
+        self.scenarios_view.refresh_install_status(get_install_status(paths=self._install_paths))
+        if (
+            check_updates_on_startup
+            and self.settings.auto_check_updates
+            and (self._update_fetcher is not None or os.environ.get("QT_QPA_PLATFORM") != "offscreen")
+        ):
+            delay_ms = 50 if self._update_fetcher is not None else 2500
+            QTimer.singleShot(delay_ms, lambda: self.check_for_updates_now(manual=False))
 
     def _build_ui(self) -> None:
         root = QWidget()
@@ -247,6 +287,13 @@ class MainWindow(QMainWindow):
         self.theme_toggle_btn.clicked.connect(self._toggle_theme)
         sb_l.addWidget(self.theme_toggle_btn)
 
+        self.update_pill_btn = QPushButton(f"v{APP_VERSION} · Updates")
+        self.update_pill_btn.setProperty("mono", True)
+        self.update_pill_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_pill_btn.setToolTip("Check for GV Support Desk updates or install directly on PC")
+        self.update_pill_btn.clicked.connect(self._on_sidebar_update_clicked)
+        sb_l.addWidget(self.update_pill_btn)
+
         outer.addWidget(sidebar)
 
         # ── Main Stacked Views ──
@@ -282,6 +329,10 @@ class MainWindow(QMainWindow):
         self.scenarios_view.scenariosUpdated.connect(self.quick_case_view.reload_data)
         self.scenarios_view.settingsUpdated.connect(self._on_settings_updated)
         self.scenarios_view.aiLearnRequested.connect(self.open_ai_learn_dialog)
+        self.scenarios_view.checkUpdatesRequested.connect(lambda: self.check_for_updates_now(manual=True))
+        self.scenarios_view.openUpdateDialogRequested.connect(self.open_update_dialog)
+        self.scenarios_view.installAppRequested.connect(self._on_install_app_requested)
+        self.scenarios_view.uninstallAppRequested.connect(self._on_uninstall_app_requested)
         self.scenarios_view.excelSignInRequested.connect(self._on_excel_sign_in_requested)
         self.scenarios_view.excelSignOutRequested.connect(self._on_excel_sign_out_requested)
         self.scenarios_view.excelSyncNowRequested.connect(self._on_excel_sync_now_requested)
@@ -449,6 +500,173 @@ class MainWindow(QMainWindow):
                 parts.append(f"+{run.lookups_applied} lookup(s)")
             summary = ", ".join(parts) if parts else "batch marked as learned"
             self.show_toast(f"AI Sheet Learning saved permanently: {summary}.", "ok", duration_ms=4000)
+
+    # ── App Updates Scanner & Direct PC Installation ───────────────────────
+
+    def _style_update_pill(self) -> None:
+        if not hasattr(self, "update_pill_btn"):
+            return
+        t = get_tokens(self.settings.theme)
+        info = self._latest_update_info
+        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+            self.update_pill_btn.setText("Checking updates...")
+            self.update_pill_btn.setStyleSheet(
+                f"background-color: {t['control']}; color: {t['muted']}; "
+                f"border: 1px solid {t['border']}; border-radius: 5px; "
+                "padding: 4px 8px; font-size: 10.5px;"
+            )
+            return
+        if info is not None and info.ok and info.update_available:
+            self.update_pill_btn.setText(f"Update v{info.latest_version}")
+            self.update_pill_btn.setIcon(make_icon("download", t["amber"], 12))
+            self.update_pill_btn.setStyleSheet(
+                f"background-color: {t['amber_bg']}; color: {t['amber']}; "
+                f"border: 1px solid {t['amber_border']}; border-radius: 5px; "
+                "padding: 4px 8px; font-size: 10.5px; font-weight: 600;"
+            )
+        else:
+            self.update_pill_btn.setText(f"v{APP_VERSION} · Updates")
+            self.update_pill_btn.setIcon(make_icon("refresh", t["muted"], 11))
+            self.update_pill_btn.setStyleSheet(
+                f"background-color: transparent; color: {t['hint']}; "
+                f"border: 1px solid {t['border']}; border-radius: 5px; "
+                "padding: 4px 8px; font-size: 10.5px;"
+            )
+
+    def _on_sidebar_update_clicked(self) -> None:
+        if self._latest_update_info is not None and self._latest_update_info.ok:
+            self.open_update_dialog(allow_reinstall=False)
+        else:
+            self.open_update_dialog(allow_reinstall=False, force_check=True)
+
+    def check_for_updates_now(self, *, manual: bool = True) -> None:
+        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+            return
+        self._update_manual_pending = manual
+        self.scenarios_view.set_update_checking(True)
+        self._update_check_worker = UpdateCheckWorker(
+            current_version=APP_VERSION,
+            repo=GITHUB_REPO,
+            fetcher=self._update_fetcher,
+            parent=self,
+        )
+        self._update_check_worker.completed.connect(self._on_update_check_done)
+        self._style_update_pill()
+        self._update_check_worker.start()
+
+    def _on_update_check_done(self, info: UpdateInfo) -> None:
+        manual = self._update_manual_pending
+        self._update_manual_pending = False
+        self._latest_update_info = info
+        self.scenarios_view.set_update_info(info)
+        self._style_update_pill()
+
+        if not info.ok:
+            if manual:
+                self.show_toast(info.error, "warn", duration_ms=4200)
+            return
+
+        if info.update_available:
+            pulse_widget(
+                self.update_pill_btn, "amber", self.settings.theme, duration_ms=520, radius=5.0
+            )
+            skipped = (self.settings.skipped_update_version or "").strip()
+            if manual or info.latest_version != skipped:
+                self.show_toast(
+                    f"Update v{info.latest_version} available! Click 'Update v{info.latest_version}' in the sidebar to install.",
+                    "ok",
+                    duration_ms=5000,
+                )
+        elif manual:
+            self.show_toast(
+                f"GV Support Desk v{info.current_version} is up to date!", "ok", duration_ms=2600
+            )
+
+    def open_update_dialog(
+        self, allow_reinstall: bool = False, *, force_check: bool = False
+    ) -> None:
+        initial = None if force_check else self._latest_update_info
+        dlg = UpdateDialog(
+            initial_info=initial,
+            allow_reinstall=allow_reinstall,
+            theme=self.settings.theme,
+            fetcher=self._update_fetcher,
+            downloader=self._update_downloader,
+            text_fetcher=self._update_text_fetcher,
+            install_paths=self._install_paths,
+            parent=self,
+        )
+        dlg.updateChecked.connect(self._on_dialog_update_checked)
+        dlg.versionSkipped.connect(self._on_update_version_skipped)
+        dlg.installCompleted.connect(
+            lambda: self.scenarios_view.refresh_install_status(
+                get_install_status(paths=self._install_paths)
+            )
+        )
+        dlg.restartRequested.connect(self._on_restart_to_installed)
+        dlg.exec()
+
+    def _on_dialog_update_checked(self, info: UpdateInfo) -> None:
+        self._latest_update_info = info
+        self.scenarios_view.set_update_info(info)
+        self._style_update_pill()
+
+    def _on_update_version_skipped(self, version: str) -> None:
+        self.settings.skipped_update_version = version
+        self.db.save_settings(self.settings)
+        self.show_toast(f"Skipped update reminder for v{version}.", "info", duration_ms=2500)
+
+    def _on_install_app_requested(self, create_desktop_shortcut: bool) -> None:
+        res = install_app(
+            create_desktop_shortcut=create_desktop_shortcut,
+            paths=self._install_paths,
+            refresh_caches=self._install_paths is None,
+        )
+        self.scenarios_view.refresh_install_status(
+            res.status or get_install_status(paths=self._install_paths)
+        )
+        if not res.ok:
+            self.show_toast(res.message, "error", duration_ms=4800)
+            return
+        self.show_toast(res.message, "ok", duration_ms=4200)
+        st = res.status
+        if (
+            st is not None
+            and st.is_frozen
+            and not st.running_from_installed
+            and res.installed_executable is not None
+        ):
+            ans = QMessageBox.question(
+                self,
+                f"{APP_NAME} Installed",
+                f"{res.message}\n\nLaunch the installed app now and close this portable copy?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if ans == QMessageBox.StandardButton.Yes:
+                self._on_restart_to_installed(res.installed_executable)
+
+    def _on_uninstall_app_requested(self) -> None:
+        res = uninstall_app(
+            paths=self._install_paths,
+            refresh_caches=self._install_paths is None,
+        )
+        self.scenarios_view.refresh_install_status(
+            res.status or get_install_status(paths=self._install_paths)
+        )
+        self.show_toast(res.message, "ok" if res.ok else "error", duration_ms=4500)
+
+    def _on_restart_to_installed(self, executable_path: Path | None) -> None:
+        if executable_path is not None:
+            if not launch_installed_app(executable_path):
+                self.show_toast(
+                    f"Installed successfully! Re-open {APP_NAME} from your app menu.",
+                    "ok",
+                    duration_ms=4000,
+                )
+                return
+        app = QApplication.instance()
+        if app is not None:
+            QTimer.singleShot(120, app.quit)
 
     # ── Excel Online (Microsoft Graph Read-Only Live Sync) ─────────────────
 
@@ -657,6 +875,7 @@ class MainWindow(QMainWindow):
         self.scenarios_view.apply_theme(mode)
         self.switch_page(self.stack.currentIndex())
         self._refresh_open_badge()
+        self._style_update_pill()
 
     def _on_settings_updated(self, settings: AppSettings) -> None:
         self.settings = settings
@@ -676,6 +895,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # type: ignore[override]
         if hasattr(self, "excel_graph"):
             self.excel_graph.shutdown()
+        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+            self._update_check_worker.wait(500)
         super().closeEvent(event)
 
     def show_toast(self, message: str, kind: str = "ok", duration_ms: int = 2500) -> None:

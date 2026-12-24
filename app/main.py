@@ -30,12 +30,44 @@ def _configure_windows_app_id() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv if argv is None else argv)
+    flags = set(args[1:])
 
-    if "--version" in args[1:]:
+    if "--version" in flags:
         print(f"{APP_NAME} {APP_VERSION}")
         return 0
 
-    smoke_check = "--smoke-check" in args[1:]
+    if "--install" in flags:
+        from app.services.app_installer import install_app
+
+        res = install_app(create_desktop_shortcut="--no-desktop" not in flags)
+        if "--silent" not in flags:
+            print(res.message, file=sys.stdout if res.ok else sys.stderr)
+        return 0 if res.ok else 1
+
+    if "--uninstall" in flags:
+        from app.services.app_installer import uninstall_app
+
+        res = uninstall_app()
+        if "--silent" not in flags:
+            print(res.message, file=sys.stdout if res.ok else sys.stderr)
+        return 0 if res.ok else 1
+
+    if "--check-update" in flags:
+        from app.services.updater import check_for_updates
+
+        info = check_for_updates()
+        if not info.ok:
+            print(info.error, file=sys.stderr)
+            return 1
+        if info.update_available:
+            print(
+                f"Update available: v{info.current_version} -> v{info.latest_version} ({info.release_url})"
+            )
+        else:
+            print(f"{APP_NAME} v{info.current_version} is up to date.")
+        return 0
+
+    smoke_check = "--smoke-check" in flags
     qt_args = [args[0], *[a for a in args[1:] if a != "--smoke-check"]]
 
     _configure_windows_app_id()

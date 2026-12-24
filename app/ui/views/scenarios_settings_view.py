@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QBoxLayout,
     QCheckBox,
@@ -28,10 +29,14 @@ from PySide6.QtWidgets import (
 
 from app.config import (
     ACTIONS_TAKEN_OPTIONS,
+    APP_VERSION,
     CASE_STATES,
+    DATA_DIR,
     ESCALATED_TO_OPTIONS,
     EXCEL_ONLINE_UI_ENABLED,
     EXCEL_POLL_INTERVALS,
+    GITHUB_RELEASES_PAGE_URL,
+    GITHUB_REPO,
     PRIORITIES,
     SHIFTS,
     SITUATION_STAGES,
@@ -42,7 +47,10 @@ from app.config import (
 from app.db.database import Database
 from app.db.models import AppSettings, Scenario
 from app.services.ai.cli_provider import CLIAIProvider
+from app.services.app_installer import InstallStatus, get_install_status
+from app.services.clipboard_excel import copy_plain_text
 from app.services.sheet_learning import compute_sheet_insights
+from app.services.updater import LINUX_ONE_LINE_INSTALL, WINDOWS_ONE_LINE_INSTALL, UpdateInfo
 from app.ui.icons import make_icon
 from app.ui.motion import animate_fade_in, flash_button_confirm, pulse_widget, shake_widget
 from app.ui.theme import get_tokens
@@ -60,6 +68,10 @@ class ScenariosSettingsView(QWidget):
     scenariosUpdated = Signal()
     settingsUpdated = Signal(AppSettings)
     aiLearnRequested = Signal()
+    checkUpdatesRequested = Signal()
+    openUpdateDialogRequested = Signal(bool)  # allow_reinstall
+    installAppRequested = Signal(bool)  # create_desktop_shortcut
+    uninstallAppRequested = Signal()
     excelSignInRequested = Signal()
     excelSignOutRequested = Signal()
     excelSyncNowRequested = Signal()
@@ -78,6 +90,11 @@ class ScenariosSettingsView(QWidget):
         self._loading_scenario = False
         self._scenario_dirty = False
         self._ui_ready = False
+        self._latest_update_info: UpdateInfo | None = None
+        self._install_status: InstallStatus | None = None
+        self._update_checking = False
+        self._app_tab_index = -1
+        self._excel_tab_index = -1
 
         self._build_ui()
         self._loading_settings = False
@@ -116,7 +133,11 @@ class ScenariosSettingsView(QWidget):
         self.tabs.addTab(self._build_profile_tab(), "Profile && Clipboard")
         # ── Tab 4: AI Connector (CLI / API) ──
         self.tabs.addTab(self._build_ai_tab(), "AI Connector (CLI / API)")
-        # ── Tab 5: Excel Online (Live Graph Sync — kept intact, hidden when disabled) ──
+        # ── Tab 5: App & Updates (Auto-Scan + Direct PC Installation) ──
+        self._app_tab_index = self.tabs.addTab(
+            self._build_app_updates_tab(), "App && Updates"
+        )
+        # ── Tab 6: Excel Online (Live Graph Sync — kept intact, hidden when disabled) ──
         self._excel_tab_index = self.tabs.addTab(
             self._build_excel_online_tab(), "Excel Online (Live)"
         )
@@ -733,6 +754,208 @@ class ScenariosSettingsView(QWidget):
         scroll.setWidget(tab)
         return scroll
 
+    def _build_app_updates_tab(self) -> QWidget:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setMinimumWidth(0)
+        tab = QWidget()
+        tab.setMinimumWidth(0)
+        tab.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        outer = QVBoxLayout(tab)
+        outer.setContentsMargins(0, 10, 10, 10)
+        outer.setSpacing(12)
+
+        # Card 1: Software Updates Scanner
+        upd_card = QFrame()
+        upd_card.setProperty("panel", True)
+        upd_card.setMinimumWidth(0)
+        upd_card.setMaximumWidth(760)
+        ul = QVBoxLayout(upd_card)
+        ul.setContentsMargins(16, 16, 16, 16)
+        ul.setSpacing(10)
+
+        uhdr = SplitFlowLayout(margin=0, h_spacing=8, v_spacing=6)
+        utitle = QLabel("Software Updates (GitHub Releases Scanner)")
+        utitle.setProperty("role", "pageTitle")
+        uhdr.addWidget(utitle)
+        self.update_status_badge = QLabel(f"v{APP_VERSION}")
+        self.update_status_badge.setProperty("mono", True)
+        uhdr.addWidget(self.update_status_badge)
+        ul.addLayout(uhdr)
+
+        udesc = QLabel(
+            f"Scans github.com/{GITHUB_REPO}/releases for newer versions, verifies the SHA-256 checksum, "
+            "and updates GV Support Desk directly in place without manual downloads."
+        )
+        udesc.setWordWrap(True)
+        udesc.setMinimumWidth(0)
+        udesc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        udesc.setProperty("role", "pageSubtitle")
+        ul.addWidget(udesc)
+
+        self.auto_update_chk = QCheckBox(
+            "Automatically scan for app updates in the background on startup"
+        )
+        self.auto_update_chk.setChecked(self.settings.auto_check_updates)
+        self.auto_update_chk.toggled.connect(self._auto_save_settings)
+        ul.addWidget(self.auto_update_chk)
+
+        self.update_detail_lbl = QLabel(
+            f"Installed version: v{APP_VERSION}  ·  Click 'Check for Updates Now' to scan GitHub Releases."
+        )
+        self.update_detail_lbl.setProperty("mono", True)
+        self.update_detail_lbl.setProperty("role", "hint")
+        self.update_detail_lbl.setWordWrap(True)
+        self.update_detail_lbl.setMinimumWidth(0)
+        self.update_detail_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        ul.addWidget(self.update_detail_lbl)
+
+        ubtns = FlowLayout(h_spacing=8, v_spacing=6)
+        self.check_updates_btn = QPushButton("Check for Updates Now")
+        self.check_updates_btn.setProperty("variant", "primary")
+        self.check_updates_btn.setMinimumHeight(34)
+        self.check_updates_btn.clicked.connect(self.checkUpdatesRequested.emit)
+
+        self.open_update_btn = QPushButton("View Release && Install...")
+        self.open_update_btn.setMinimumHeight(34)
+        self.open_update_btn.clicked.connect(lambda: self.openUpdateDialogRequested.emit(False))
+
+        self.open_releases_web_btn = QPushButton("Open GitHub Releases")
+        self.open_releases_web_btn.setMinimumHeight(34)
+        self.open_releases_web_btn.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(GITHUB_RELEASES_PAGE_URL))
+        )
+
+        ubtns.addWidget(self.check_updates_btn)
+        ubtns.addWidget(self.open_update_btn)
+        ubtns.addWidget(self.open_releases_web_btn)
+        ul.addLayout(ubtns)
+        outer.addWidget(upd_card)
+
+        # Card 2: Direct PC Installation
+        inst_card = QFrame()
+        inst_card.setProperty("panel", True)
+        inst_card.setMinimumWidth(0)
+        inst_card.setMaximumWidth(760)
+        il = QVBoxLayout(inst_card)
+        il.setContentsMargins(16, 16, 16, 16)
+        il.setSpacing(10)
+
+        ihdr = SplitFlowLayout(margin=0, h_spacing=8, v_spacing=6)
+        ititle = QLabel("Direct PC Installation (Native Desktop App)")
+        ititle.setProperty("role", "pageTitle")
+        ihdr.addWidget(ititle)
+        self.install_status_badge = QLabel("Checking...")
+        self.install_status_badge.setProperty("mono", True)
+        ihdr.addWidget(self.install_status_badge)
+        il.addLayout(ihdr)
+
+        idesc = QLabel(
+            "Install GV Support Desk directly onto this computer as a native desktop application "
+            "(Start Menu / Application Menu, Desktop icon, and automatic in-place updates) — no need to "
+            "manually download and manage release files. Your local database and sheet_sync/ files are always preserved."
+        )
+        idesc.setWordWrap(True)
+        idesc.setMinimumWidth(0)
+        idesc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        idesc.setProperty("role", "pageSubtitle")
+        il.addWidget(idesc)
+
+        self.install_detail_lbl = QLabel("")
+        self.install_detail_lbl.setProperty("mono", True)
+        self.install_detail_lbl.setProperty("role", "hint")
+        self.install_detail_lbl.setWordWrap(True)
+        self.install_detail_lbl.setMinimumWidth(0)
+        self.install_detail_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        il.addWidget(self.install_detail_lbl)
+
+        self.install_desktop_chk = QCheckBox("Also create a Desktop shortcut")
+        self.install_desktop_chk.setChecked(True)
+        il.addWidget(self.install_desktop_chk)
+
+        ibtns = FlowLayout(h_spacing=8, v_spacing=6)
+        self.install_pc_btn = QPushButton("Install App on This PC")
+        self.install_pc_btn.setProperty("variant", "primary")
+        self.install_pc_btn.setMinimumHeight(34)
+        self.install_pc_btn.clicked.connect(
+            lambda: self.installAppRequested.emit(self.install_desktop_chk.isChecked())
+        )
+
+        self.install_standalone_btn = QPushButton("Download && Install Standalone Release")
+        self.install_standalone_btn.setMinimumHeight(34)
+        self.install_standalone_btn.clicked.connect(
+            lambda: self.openUpdateDialogRequested.emit(True)
+        )
+
+        self.uninstall_pc_btn = QPushButton("Uninstall App (Keep Data)")
+        self.uninstall_pc_btn.setProperty("variant", "danger")
+        self.uninstall_pc_btn.setMinimumHeight(34)
+        self.uninstall_pc_btn.clicked.connect(self._confirm_uninstall_app)
+
+        ibtns.addWidget(self.install_pc_btn)
+        ibtns.addWidget(self.install_standalone_btn)
+        ibtns.addWidget(self.uninstall_pc_btn)
+        il.addLayout(ibtns)
+
+        # Quick 1-command direct bootstrap installers for setting up another PC
+        il.addWidget(self._lbl("ONE-COMMAND DIRECT INSTALL ON ANOTHER PC (NO MANUAL RELEASE DOWNLOAD)"))
+
+        win_row = QHBoxLayout()
+        win_row.setSpacing(6)
+        win_lbl = QLabel("Windows (PowerShell):")
+        win_lbl.setProperty("role", "hint")
+        win_cmd = self._shrink_edit(QLineEdit(WINDOWS_ONE_LINE_INSTALL))
+        win_cmd.setProperty("mono", True)
+        win_cmd.setReadOnly(True)
+        win_copy = QPushButton("Copy")
+        win_copy.setProperty("chip", True)
+        win_copy.clicked.connect(
+            lambda: self._copy_install_oneliner(WINDOWS_ONE_LINE_INSTALL, win_copy, "Windows")
+        )
+        win_row.addWidget(win_lbl)
+        win_row.addWidget(win_cmd, 1)
+        win_row.addWidget(win_copy)
+        il.addLayout(win_row)
+
+        lin_row = QHBoxLayout()
+        lin_row.setSpacing(6)
+        lin_lbl = QLabel("Linux (Terminal):")
+        lin_lbl.setProperty("role", "hint")
+        lin_cmd = self._shrink_edit(QLineEdit(LINUX_ONE_LINE_INSTALL))
+        lin_cmd.setProperty("mono", True)
+        lin_cmd.setReadOnly(True)
+        lin_copy = QPushButton("Copy")
+        lin_copy.setProperty("chip", True)
+        lin_copy.clicked.connect(
+            lambda: self._copy_install_oneliner(LINUX_ONE_LINE_INSTALL, lin_copy, "Linux")
+        )
+        lin_row.addWidget(lin_lbl)
+        lin_row.addWidget(lin_cmd, 1)
+        lin_row.addWidget(lin_copy)
+        il.addLayout(lin_row)
+
+        outer.addWidget(inst_card)
+        outer.addStretch()
+        scroll.setWidget(tab)
+        return scroll
+
+    def _copy_install_oneliner(self, cmd: str, btn: QPushButton, os_name: str) -> None:
+        copy_plain_text(cmd)
+        flash_button_confirm(btn, "Copied", kind="ok", duration_ms=1000, theme=self._theme)
+        self.toastRequested.emit(f"Copied {os_name} direct install command!", "ok")
+
+    def _confirm_uninstall_app(self) -> None:
+        ans = QMessageBox.question(
+            self,
+            "Uninstall GV Support Desk",
+            "Remove the installed desktop application, launcher, and shortcuts from this PC?\n\n"
+            f"Your database and sheet_sync/ data in:\n{DATA_DIR}\nwill NOT be deleted.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if ans == QMessageBox.StandardButton.Yes:
+            self.uninstallAppRequested.emit()
+
     def _build_excel_online_tab(self) -> QWidget:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -953,17 +1176,24 @@ class ScenariosSettingsView(QWidget):
         t = get_tokens(mode)
         self.open_ai_learn_btn.setIcon(make_icon("spark", t["accent_ink"], 14))
         self.excel_signin_btn.setIcon(make_icon("cloud", t["accent_ink"], 14))
+        self.check_updates_btn.setIcon(make_icon("refresh", t["accent_ink"], 14))
+        self.install_pc_btn.setIcon(make_icon("download", t["accent_ink"], 14))
         self._refresh_profile_summary()
         self._update_scenario_dirty_label()
         self._style_excel_badge()
+        self._style_update_badge()
+        self._style_install_badge()
 
     def _on_tab_changed(self, idx: int) -> None:
+        if not self._ui_ready:
+            return
         if idx == 3:
             self.refresh_knowledge_panel()
-        if self._ui_ready:
-            w = self.tabs.widget(idx)
-            if w is not None:
-                animate_fade_in(w, duration_ms=125, start_opacity=0.66)
+        elif idx == self._app_tab_index:
+            self.refresh_install_status()
+        w = self.tabs.widget(idx)
+        if w is not None:
+            animate_fade_in(w, duration_ms=125, start_opacity=0.66)
 
     def _insert_template_token(self, token: str, btn: QPushButton) -> None:
         self.ed_template.insertPlainText(token)
@@ -978,6 +1208,7 @@ class ScenariosSettingsView(QWidget):
         self._render_lookups()
         self._refresh_profile_summary()
         self.refresh_knowledge_panel()
+        self.refresh_install_status()
 
     def refresh_knowledge_panel(self) -> None:
         ins = compute_sheet_insights(self.db)
@@ -1361,6 +1592,7 @@ class ScenariosSettingsView(QWidget):
         self.settings.excel_sheet_name = self.excel_sheet_input.text().strip()
         self.settings.excel_poll_enabled = self.excel_poll_chk.isChecked()
         self.settings.excel_poll_interval_sec = int(self.excel_interval_combo.currentData() or 30)
+        self.settings.auto_check_updates = self.auto_update_chk.isChecked()
 
         self.db.save_settings(self.settings)
         self._refresh_profile_summary()
@@ -1430,6 +1662,115 @@ class ScenariosSettingsView(QWidget):
     def open_excel_tab(self) -> None:
         if self.tabs.isTabVisible(self._excel_tab_index):
             self.tabs.setCurrentIndex(self._excel_tab_index)
+
+    def open_app_updates_tab(self) -> None:
+        self.tabs.setCurrentIndex(self._app_tab_index)
+        self.refresh_install_status()
+
+    def _style_update_badge(self) -> None:
+        if not hasattr(self, "update_status_badge"):
+            return
+        t = get_tokens(self._theme)
+        info = self._latest_update_info
+        if self._update_checking:
+            bg, fg, bd = t["sky_bg"], t["sky"], t["sky_border"]
+        elif info is None:
+            bg, fg, bd = t["control"], t["muted"], t["border"]
+        elif not info.ok:
+            bg, fg, bd = t["crimson_bg"], t["crimson"], t["crimson_border"]
+        elif info.update_available:
+            bg, fg, bd = t["amber_bg"], t["amber"], t["amber_border"]
+        else:
+            bg, fg, bd = t["accent_tint"], t["accent"], t["accent_border"]
+        self.update_status_badge.setStyleSheet(
+            f"background-color: {bg}; color: {fg}; border: 1px solid {bd}; "
+            "border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 600;"
+        )
+
+    def _style_install_badge(self) -> None:
+        if not hasattr(self, "install_status_badge"):
+            return
+        t = get_tokens(self._theme)
+        st = self._install_status
+        if st is not None and st.installed:
+            bg, fg, bd = t["accent_tint"], t["accent"], t["accent_border"]
+        else:
+            bg, fg, bd = t["amber_bg"], t["amber"], t["amber_border"]
+        self.install_status_badge.setStyleSheet(
+            f"background-color: {bg}; color: {fg}; border: 1px solid {bd}; "
+            "border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 600;"
+        )
+
+    def set_update_checking(self, checking: bool) -> None:
+        self._update_checking = checking
+        self.check_updates_btn.setEnabled(not checking)
+        self.check_updates_btn.setText("Scanning..." if checking else "Check for Updates Now")
+        if checking:
+            self.update_status_badge.setText("Scanning...")
+            self.update_detail_lbl.setText(f"Scanning github.com/{GITHUB_REPO}/releases/latest...")
+        self._style_update_badge()
+
+    def set_update_info(self, info: UpdateInfo | None) -> None:
+        self._update_checking = False
+        self._latest_update_info = info
+        self.check_updates_btn.setEnabled(True)
+        self.check_updates_btn.setText("Check for Updates Now")
+        if info is None:
+            self.update_status_badge.setText(f"v{APP_VERSION}")
+            self.update_detail_lbl.setText(
+                f"Installed version: v{APP_VERSION}  ·  Click 'Check for Updates Now' to scan GitHub Releases."
+            )
+            self.open_update_btn.setText("View Release && Install...")
+        elif not info.ok:
+            self.update_status_badge.setText("Check Failed")
+            self.update_detail_lbl.setText(f"{info.error} (checked at {info.checked_at})")
+            self.open_update_btn.setText("View Release && Install...")
+        elif info.update_available:
+            self.update_status_badge.setText(f"Update v{info.latest_version} Ready")
+            pub = f" · published {info.published_at}" if info.published_at else ""
+            self.update_detail_lbl.setText(
+                f"New release v{info.latest_version} available (installed: v{info.current_version}{pub})."
+            )
+            self.open_update_btn.setText(f"Install Update v{info.latest_version}...")
+        else:
+            self.update_status_badge.setText(f"Up to Date (v{info.current_version})")
+            self.update_detail_lbl.setText(
+                f"You are running the latest version v{info.current_version} (checked at {info.checked_at})."
+            )
+            self.open_update_btn.setText("View Latest Release...")
+        self._style_update_badge()
+
+    def refresh_install_status(self, status: InstallStatus | None = None) -> None:
+        st = status or get_install_status()
+        self._install_status = st
+        if st.installed:
+            badge_txt = (
+                "Installed (Standalone App)"
+                if st.mode == "standalone"
+                else "Installed (Local App)"
+            )
+            self.install_status_badge.setText(badge_txt)
+            self.install_pc_btn.setText("Reinstall / Refresh App Shortcuts")
+            self.uninstall_pc_btn.setEnabled(True)
+        else:
+            self.install_status_badge.setText("Not Installed (Portable)")
+            self.install_pc_btn.setText("Install App on This PC")
+            self.uninstall_pc_btn.setEnabled(False)
+
+        self.install_desktop_chk.setChecked(st.desktop_shortcut_exists or not st.installed)
+        desk_txt = "Yes" if st.desktop_shortcut_exists else "No"
+        run_txt = (
+            "Running from installed app path"
+            if st.running_from_installed
+            else ("Running standalone portable binary" if st.is_frozen else "Running from local source checkout")
+        )
+        self.install_detail_lbl.setText(
+            f"Status: {run_txt}\n"
+            f"App Directory: {st.install_dir}\n"
+            f"Menu Shortcut: {st.menu_shortcut_path}  |  Desktop Shortcut: {desk_txt}\n"
+            f"User Data (preserved): {DATA_DIR}"
+        )
+        self._style_install_badge()
 
     def _save_profile_settings(self) -> None:
         self._collect_and_persist_settings()

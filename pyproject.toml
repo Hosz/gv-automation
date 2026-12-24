@@ -1,6 +1,6 @@
 [project]
 name = "gv-support-desk"
-version = "0.3.0"
+version = "0.4.0"
 description = "GV Support Desk — Desktop L1/NOC Technical Support & Excel Online Automation"
 readme = "README.md"
 license = { file = "LICENSE" }

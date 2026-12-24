@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.config import normalize_escalated_to
 from app.db.database import Database
 from app.db.models import AppSettings, Scenario
 from app.services.ai.base import AIProvider, AIResponse
@@ -726,7 +727,9 @@ class AIExtractDialog(QDialog):
             shake_widget(self.status_lbl, amplitude=4.0, duration_ms=240)
             return
 
-        data = response.structured_output
+        data = dict(response.structured_output)
+        if "escalated_to" in data:
+            data["escalated_to"] = normalize_escalated_to(str(data.get("escalated_to", "") or ""))
         self._extracted = data
         self._render_preview(data, response.duration_seconds)
         self.status_lbl.hide()

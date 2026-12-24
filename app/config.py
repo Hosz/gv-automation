@@ -7,8 +7,16 @@ import sys
 from pathlib import Path
 
 APP_NAME = "GV Support Desk"
+APP_ID = "gv-support-desk"
+APP_PUBLISHER = "Games Valley"
 APP_SUBTITLE = "NOC & L1 Support"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
+
+GITHUB_REPO = "Hosz/gv-automation"
+GITHUB_RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases"
+GITHUB_RAW_BASE_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main"
+WINDOWS_UNINSTALL_REG_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\GVSupportDesk"
 
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 
@@ -78,6 +86,8 @@ def normalize_escalated_to(raw: str) -> str:
     if cleaned in ESCALATED_TO_OPTIONS:
         return cleaned
     low = cleaned.lower()
+    if low in {"none", "n/a", "na", "-", "null", "no", "not escalated", "no escalation"}:
+        return ""
     if any(
         tok in low
         for tok in (

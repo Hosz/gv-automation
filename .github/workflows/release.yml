@@ -212,21 +212,29 @@ jobs:
           generate_release_notes: true
           files: release-assets/*
           body: |
-            ## Downloads
+            ## Direct Installation (Recommended — Auto-Updating Native App)
 
-            ### Windows (x64 — Portable)
-            1. Download **`GV-Support-Desk-${{ github.ref_name }}-windows-x64.exe`**.
-            2. Double-click to run — no Python installation required.
-            3. Local database and `sheet_sync/` folder are stored in `%LOCALAPPDATA%\GVSupportDesk\`.
+            Install directly onto your PC once — no manual release downloading needed. Future updates are detected automatically inside the app (**App & Updates**) with 1-click SHA-256 verified self-update.
 
-            ### Linux (x64 — Standalone + Desktop Menu Installer)
-            1. Download and extract **`GV-Support-Desk-${{ github.ref_name }}-linux-x64.tar.gz`**:
-               ```bash
-               tar -xzf GV-Support-Desk-${{ github.ref_name }}-linux-x64.tar.gz
-               cd gv-support-desk-${{ github.ref_name }}-linux-x64
-               ./install.sh
-               ```
-            2. Launch **GV Support Desk** directly from your desktop menu (KDE Kickoff / KRunner / GNOME Overview) or run `gv-support-desk`.
-            3. Local database and `sheet_sync/` folder are stored in `~/.local/share/gv-support-desk/`.
+            ### Windows (x64 — PowerShell 1-Line Install)
+            ```powershell
+            irm https://raw.githubusercontent.com/Hosz/gv-automation/main/scripts/install-windows.ps1 | iex
+            ```
+            - Installs into `%LOCALAPPDATA%\GVSupportDesk\app\GVSupportDesk.exe` with Start Menu, Desktop shortcut, and Windows Apps & Features integration (no admin required).
+            - User data (`gv_support.db` and `sheet_sync/`) is stored in `%LOCALAPPDATA%\GVSupportDesk\` and preserved across updates/uninstalls.
+
+            ### Linux (x64 — Terminal 1-Line Install)
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/Hosz/gv-automation/main/scripts/install-linux.sh | bash
+            ```
+            - Installs into `~/.local/share/gv-support-desk/bin/` with desktop menu launcher (`KDE Kickoff / KRunner / GNOME`) and official icons.
+            - User data (`gv_support.db` and `sheet_sync/`) is stored in `~/.local/share/gv-support-desk/`.
+
+            ---
+
+            ## Manual Downloads
+
+            - **Windows Portable:** download `GV-Support-Desk-${{ github.ref_name }}-windows-x64.exe` and double-click (you can also click **Install App on This PC** inside *Scenarios & Settings → App & Updates* or run `GV-Support-Desk-...exe --install`).
+            - **Linux Archive:** extract `GV-Support-Desk-${{ github.ref_name }}-linux-x64.tar.gz` and run `./install.sh`.
 
             > **Optional AI Auto-Fill & AI Polish:** Requires the [Antigravity CLI (`agy`)](https://antigravity.google) available on your `PATH` (or another CLI configured in **Settings**).

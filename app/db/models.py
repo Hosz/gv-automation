@@ -208,6 +208,9 @@ class AppSettings:
     excel_poll_enabled: bool = True
     excel_poll_interval_sec: int = 30
     excel_account_email: str = ""
+    # App update scanner preferences
+    auto_check_updates: bool = True
+    skipped_update_version: str = ""
 
 
 @dataclass

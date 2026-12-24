@@ -585,6 +585,8 @@ class Database:
             excel_poll_enabled=raw.get("excel_poll_enabled", "1") == "1",
             excel_poll_interval_sec=max(10, int(raw.get("excel_poll_interval_sec", "30") or "30")),
             excel_account_email=raw.get("excel_account_email", ""),
+            auto_check_updates=raw.get("auto_check_updates", "1") == "1",
+            skipped_update_version=raw.get("skipped_update_version", ""),
         )
         if upgraded_cli:
             self.conn.execute(
@@ -622,6 +624,8 @@ class Database:
             "excel_poll_enabled": "1" if s.excel_poll_enabled else "0",
             "excel_poll_interval_sec": str(max(10, int(s.excel_poll_interval_sec or 30))),
             "excel_account_email": s.excel_account_email.strip(),
+            "auto_check_updates": "1" if s.auto_check_updates else "0",
+            "skipped_update_version": s.skipped_update_version.strip(),
         }
         for k, v in pairs.items():
             self.conn.execute(
